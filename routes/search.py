@@ -23,7 +23,7 @@ class MetadataInference(BaseModel):
 
 
 @router.get("/", response_model=List[YouTubeSearchResult])
-async def search_youtube(
+def search_youtube(
     q: str = Query(..., description="Search query"),
     source: str | None = Query(None, description="Filter by source: 'local', 'youtube', or omit for both"),
     concurrent: bool = Query(True, description="Enable concurrent karaoke-oriented YouTube search"),

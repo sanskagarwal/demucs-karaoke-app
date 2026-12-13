@@ -15,6 +15,8 @@ DEMUCS_DEVICE="${DEMUCS_DEVICE:-mps}"
 export KARAOKE_PROCESSING_MAX_WORKERS="${KARAOKE_PROCESSING_MAX_WORKERS:-1}"
 # Party guests only need English; overrides ENABLED_LOCALES in .env.
 export ENABLED_LOCALES="${PARTY_LOCALES:-en}"
+# Auto-lyrics use MLX Whisper, so WhisperX only needs the alignment model (skips ~6 s + RAM per song).
+export WHISPERX_PRELOAD_MODELS="${WHISPERX_PRELOAD_MODELS:-align=en}"
 
 mkdir -p "$RUN_DIR" "$LOG_DIR"
 

@@ -352,10 +352,11 @@ def test_prepare_karaoke_inputs_uses_direct_downloaded_video_when_audio_present(
         return downloaded_video
 
     monkeypatch.setattr(service, "_download_video_for_task", fake_download_video)
+    # Audio is prefetched in parallel; its result is ignored when the video has audio.
     monkeypatch.setattr(
         service,
         "_download_audio_for_task",
-        Mock(side_effect=AssertionError("audio download should not run")),
+        Mock(side_effect=RuntimeError("audio unavailable")),
     )
     monkeypatch.setattr(service.ffmpeg, "has_audio_stream", lambda _path: True)
     monkeypatch.setattr(service.ffmpeg, "has_video_stream", lambda _path: True)

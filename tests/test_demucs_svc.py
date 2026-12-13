@@ -909,6 +909,50 @@ def test_parse_progress_line_extracts_percent_and_message():
     assert "45%" in message
 
 
+def test_demucs_mp3_stems_are_encoded_by_ffmpeg(tmp_path):
+    import shutil
+    import wave
+
+    if shutil.which("ffmpeg") is None:
+        pytest.skip("ffmpeg not installed")
+    from demucs_svc.separation.base import SeparationRequest, SeparationRuntime
+
+    request = SeparationRequest(
+        job_id="encode",
+        input_path=tmp_path / "song.m4a",
+        output_dir=tmp_path / "out",
+        model="htdemucs",
+        requested_device="cpu",
+        output_format="mp3",
+        mp3_bitrate=320,
+    )
+    command = demucs_provider.build_command(request)
+    assert "--mp3" not in command
+
+    stem_dir = tmp_path / "out" / "htdemucs" / "song"
+    stem_dir.mkdir(parents=True)
+    for name in ("no_vocals", "vocals"):
+        with wave.open(str(stem_dir / f"{name}.wav"), "wb") as handle:
+            handle.setnchannels(2)
+            handle.setsampwidth(2)
+            handle.setframerate(44100)
+            handle.writeframes(b"\x00\x00" * 2 * 4410)
+    runtime = SeparationRuntime(
+        set_process=lambda _process: None,
+        append_output=lambda _line: None,
+        emit_progress=lambda *_args: None,
+        is_canceled=lambda: False,
+        terminate_process=lambda _process: None,
+    )
+
+    demucs_provider.encode_stems_to_mp3(request, runtime)
+
+    no_vocals_path, vocals_path = demucs_provider.expected_output_paths(request)
+    assert no_vocals_path.stat().st_size > 0
+    assert vocals_path.stat().st_size > 0
+    assert not list(stem_dir.glob("*.wav"))
+
+
 def test_run_job_caps_demucs_subprocess_progress_at_90(tmp_path, monkeypatch):
     _clear_job_store()
     input_path = tmp_path / "input.wav"

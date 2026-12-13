@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import re
+import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from .base import (
@@ -28,6 +30,16 @@ def parse_progress_line(line: str) -> tuple[int | None, str | None]:
     return percent, cleaned
 
 
+def _ffmpeg_path() -> str | None:
+    return shutil.which("ffmpeg")
+
+
+def _encode_with_ffmpeg(request: SeparationRequest) -> bool:
+    # Demucs encodes MP3 stems serially with lameenc (~14 s per stem for a
+    # 3-minute song); ffmpeg encodes both stems in parallel in ~2-3 s.
+    return request.output_format == "mp3" and _ffmpeg_path() is not None
+
+
 def build_command(request: SeparationRequest) -> list[str]:
     command = [
         sys.executable,
@@ -41,7 +53,7 @@ def build_command(request: SeparationRequest) -> list[str]:
         "-o",
         str(request.output_dir),
     ]
-    if request.output_format == "mp3":
+    if request.output_format == "mp3" and not _encode_with_ffmpeg(request):
         command.extend(["--mp3", "--mp3-bitrate", str(request.mp3_bitrate)])
     command.append(str(request.input_path))
     return command
@@ -51,6 +63,54 @@ def expected_output_paths(request: SeparationRequest) -> tuple[Path, Path]:
     extension = "mp3" if request.output_format == "mp3" else "wav"
     stem_dir = request.output_dir / request.model / request.input_path.stem
     return stem_dir / f"no_vocals.{extension}", stem_dir / f"vocals.{extension}"
+
+
+def _wav_output_paths(request: SeparationRequest) -> tuple[Path, Path]:
+    stem_dir = request.output_dir / request.model / request.input_path.stem
+    return stem_dir / "no_vocals.wav", stem_dir / "vocals.wav"
+
+
+def encode_stems_to_mp3(
+    request: SeparationRequest,
+    runtime: SeparationRuntime,
+) -> None:
+    ffmpeg = _ffmpeg_path() or "ffmpeg"
+    pairs = list(zip(_wav_output_paths(request), expected_output_paths(request)))
+
+    def run(pair: tuple[Path, Path]) -> int:
+        source, target = pair
+        process = subprocess.Popen(
+            [
+                ffmpeg,
+                "-v",
+                "error",
+                "-y",
+                "-i",
+                str(source),
+                "-c:a",
+                "libmp3lame",
+                "-b:a",
+                f"{int(request.mp3_bitrate)}k",
+                str(target),
+            ],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        _, stderr = process.communicate()
+        if process.returncode != 0 and stderr:
+            runtime.append_output(stderr.strip())
+        return process.returncode
+
+    runtime.emit_progress(99, "Encoding stems", "demucs", "determinate")
+    with ThreadPoolExecutor(max_workers=len(pairs)) as pool:
+        codes = list(pool.map(run, pairs))
+    if runtime.is_canceled():
+        raise SeparationCanceled()
+    if any(code != 0 for code in codes):
+        raise RuntimeError("ffmpeg failed to encode Demucs stems")
+    for source, _ in pairs:
+        source.unlink(missing_ok=True)
 
 
 class DemucsProvider:
@@ -108,6 +168,9 @@ class DemucsProvider:
                 raise SeparationCanceled()
             if return_code != 0:
                 raise RuntimeError(f"Demucs exited with status {return_code}")
+
+            if _encode_with_ffmpeg(request):
+                encode_stems_to_mp3(request, runtime)
 
             no_vocals_path, vocals_path = expected_output_paths(request)
             if not no_vocals_path.exists() or not vocals_path.exists():

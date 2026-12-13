@@ -30,8 +30,14 @@ class StageLyricsController {
   ]);
 
   static LOCAL_FONT_FAMILIES = new Set([
-    "Noto Sans SC",
-    "ZCOOL QingKe HuangYou",
+    "Epilogue",
+    "Plus Jakarta Sans",
+    "Helvetica Neue",
+    "Arial",
+    "Segoe UI",
+    "Roboto",
+    "Georgia",
+    "Times New Roman",
   ]);
 
   static GOOGLE_FONT_WEIGHTS = [300, 400, 500, 700];
@@ -40,19 +46,19 @@ class StageLyricsController {
   static FONT_PRESETS = {
     karaoke_cjk: {
       labelKey: "stage.lyrics_font_karaoke",
-      value: '"ZCOOL QingKe HuangYou", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif',
+      value: '"Epilogue", "Plus Jakarta Sans", "Helvetica Neue", Arial, sans-serif',
     },
     readable_cjk: {
       labelKey: "stage.lyrics_font_sans_serif",
-      value: '"Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif',
+      value: '"Plus Jakarta Sans", "Helvetica Neue", Arial, sans-serif',
     },
     system_cjk: {
       labelKey: "stage.lyrics_font_system",
-      value: '"Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", sans-serif',
+      value: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif',
     },
     serif_cjk: {
       labelKey: "stage.lyrics_font_serif",
-      value: '"Noto Serif SC", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", serif',
+      value: 'Georgia, "Times New Roman", serif',
     },
     custom: {
       labelKey: "stage.lyrics_font_custom",

@@ -794,31 +794,62 @@ class KaraokeService:
             progress_step_index=1,
             progress_step_total=4,
         )
-        video_path = await asyncio.to_thread(
-            lambda: self._download_video_for_task(
-                media_item.youtube_id,
-                processing_dir,
-                loop,
-                task.id,
-                queue_item_id,
-                step_index=1,
-                step_total=4,
-                cancel_event=cancel_event,
+        # Video-only formats are preferred, so Demucs almost always needs the
+        # separate audio track: fetch it alongside the video instead of after it.
+        # It uses its own folder so yt-dlp outputs can never collide.
+        audio_dir = processing_dir / "audio"
+        audio_dir.mkdir(parents=True, exist_ok=True)
+        audio_download = asyncio.ensure_future(
+            asyncio.to_thread(
+                lambda: self._download_audio_for_task(
+                    media_item.youtube_id,
+                    audio_dir,
+                    loop,
+                    task.id,
+                    queue_item_id,
+                    step_index=2,
+                    step_total=4,
+                    cancel_event=cancel_event,
+                    report_progress=False,
+                )
             )
         )
-        await self._raise_if_canceled(cancel_event, task.id)
-        video_path = await asyncio.to_thread(
-            self._rename_downloaded_file,
-            video_path,
-            media_stem,
-            "media",
-        )
-        video_path = await asyncio.to_thread(self.ffmpeg.ensure_faststart, video_path)
-        await self._raise_if_canceled(cancel_event, task.id)
+
+        async def settle_audio_download() -> None:
+            try:
+                await audio_download
+            except Exception:
+                pass
+
+        try:
+            video_path = await asyncio.to_thread(
+                lambda: self._download_video_for_task(
+                    media_item.youtube_id,
+                    processing_dir,
+                    loop,
+                    task.id,
+                    queue_item_id,
+                    step_index=1,
+                    step_total=4,
+                    cancel_event=cancel_event,
+                )
+            )
+            await self._raise_if_canceled(cancel_event, task.id)
+            video_path = await asyncio.to_thread(
+                self._rename_downloaded_file,
+                video_path,
+                media_stem,
+                "media",
+            )
+            video_path = await asyncio.to_thread(self.ffmpeg.ensure_faststart, video_path)
+            await self._raise_if_canceled(cancel_event, task.id)
+        except BaseException:
+            await settle_audio_download()
+            raise
         downloaded_video_has_audio = self.ffmpeg.has_audio_stream(video_path)
         if not downloaded_video_has_audio:
             logger.warning(
-                "Downloaded video has no audio stream; downloading separate audio for Demucs "
+                "Downloaded video has no audio stream; using separate audio for Demucs "
                 "task_id=%s media_id=%s media_path=%s youtube_id=%s",
                 task.id,
                 media_item.id,
@@ -826,6 +857,7 @@ class KaraokeService:
                 media_item.youtube_id,
             )
         if self._should_use_direct_media_input(video_path, has_audio=downloaded_video_has_audio):
+            await settle_audio_download()
             logger.info(
                 "Using direct media for Demucs media_path=%s size_bytes=%s cutoff_mb=%s",
                 video_path,
@@ -844,29 +876,19 @@ class KaraokeService:
                 progress_step_total=4,
             )
             return video_path, video_path
-        await processing_task_service.set_stage(
-            db,
-            task.id,
-            status=ProcessingTaskStatus.DOWNLOADING,
-            stage="download",
-            progress_label="Downloading audio",
-            progress_label_key="task.downloading_audio",
-            progress_percent=0,
-            progress_step_index=2,
-            progress_step_total=4,
-        )
-        audio_path = await asyncio.to_thread(
-            lambda: self._download_audio_for_task(
-                media_item.youtube_id,
-                processing_dir,
-                loop,
+        if not audio_download.done():
+            await processing_task_service.set_stage(
+                db,
                 task.id,
-                queue_item_id,
-                step_index=2,
-                step_total=4,
-                cancel_event=cancel_event,
+                status=ProcessingTaskStatus.DOWNLOADING,
+                stage="download",
+                progress_label="Downloading audio",
+                progress_label_key="task.downloading_audio",
+                progress_percent=0,
+                progress_step_index=2,
+                progress_step_total=4,
             )
-        )
+        audio_path = await audio_download
         await self._raise_if_canceled(cancel_event, task.id)
         audio_path = await asyncio.to_thread(
             self._rename_downloaded_file,
@@ -2003,6 +2025,7 @@ class KaraokeService:
         step_index: int,
         step_total: int,
         cancel_event: threading.Event | None = None,
+        report_progress: bool = True,
     ) -> Path:
         if isinstance(self.youtube_service, YouTubeService):
             kwargs = {}
@@ -2011,7 +2034,11 @@ class KaraokeService:
             return self.youtube_service.download_audio_with_progress(
                 youtube_id,
                 output_dir,
-                progress_callback=self._progress_callback(loop, task_id, "Downloading audio", label_key="task.downloading_audio", step_index=step_index, step_total=step_total, status=ProcessingTaskStatus.DOWNLOADING.value, stage="download", queue_item_id=queue_item_id),
+                progress_callback=(
+                    self._progress_callback(loop, task_id, "Downloading audio", label_key="task.downloading_audio", step_index=step_index, step_total=step_total, status=ProcessingTaskStatus.DOWNLOADING.value, stage="download", queue_item_id=queue_item_id)
+                    if report_progress
+                    else None
+                ),
                 log_callback=self._log_callback(loop, task_id, status=ProcessingTaskStatus.DOWNLOADING.value, stage="download"),
                 **kwargs,
             )
