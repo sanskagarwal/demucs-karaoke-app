@@ -703,8 +703,29 @@ function initializeLyricsManager() {
     lyricsUIAdapter.initialize();
     lyricsManager.on(() => {
         syncQueueConfigModalUi();
+        syncNoLyricsOptions();
     });
 }
+
+function syncNoLyricsOptions() {
+    const options = document.getElementById('queue-config-no-lyrics-options');
+    if (!options) return;
+    const state = lyricsManager?.state;
+    const noLyrics = Boolean(state?.lyricsEnabled)
+        && ['not_found', 'error'].includes(state?.lyricsState)
+        && !lyricsManager.getSubmissionText();
+    options.classList.toggle('hidden', !noLyrics);
+}
+
+document.getElementById('queue-config-karaoke-search-btn')?.addEventListener('click', () => {
+    const title = document.getElementById('queue-config-lyrics-title')?.value.trim() || modalSelection?.title || '';
+    const artist = document.getElementById('queue-config-lyrics-artist')?.value.trim() || '';
+    if (!title) return;
+    searchInput.value = `${title} ${artist} karaoke`.replace(/\s+/g, ' ').trim();
+    closeQueueConfigModal();
+    performSearch();
+    searchInput.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
 
 searchResults.addEventListener('click', async (event) => {
     const button = event.target.closest('.add-to-queue-btn');

@@ -896,5 +896,7 @@
   "queue.sing_again_added": "已重新加入队列",
   "queue.history_skipped": "已跳过",
   "stage.play_now": "立即播放",
-  "task.generating_lyrics": "正在生成歌词"
+  "task.generating_lyrics": "正在生成歌词",
+  "queue.auto_lyrics_hint": "仍可直接添加，系统会根据人声生成歌词（需额外几分钟），或选择带屏幕歌词的卡拉OK视频。",
+  "queue.search_karaoke_version": "搜索卡拉OK版本"
 }

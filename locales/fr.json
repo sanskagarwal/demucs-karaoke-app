@@ -896,5 +896,7 @@
   "queue.sing_again_added": "Remise dans la file",
   "queue.history_skipped": "Passée",
   "stage.play_now": "Lire maintenant",
-  "task.generating_lyrics": "Génération des paroles"
+  "task.generating_lyrics": "Génération des paroles",
+  "queue.auto_lyrics_hint": "Ajoutez-la quand même et les paroles seront générées à partir de la voix (quelques minutes de plus), ou choisissez une vidéo karaoké avec les paroles à l'écran.",
+  "queue.search_karaoke_version": "Chercher une version karaoké"
 }

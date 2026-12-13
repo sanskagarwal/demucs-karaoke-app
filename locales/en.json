@@ -896,5 +896,7 @@
   "queue.sing_again_added": "Added back to the queue",
   "queue.history_skipped": "Skipped",
   "stage.play_now": "Play now",
-  "task.generating_lyrics": "Generating lyrics"
+  "task.generating_lyrics": "Generating lyrics",
+  "queue.auto_lyrics_hint": "Add it anyway and lyrics will be generated from the vocals (a few extra minutes), or pick a karaoke video with lyrics on screen.",
+  "queue.search_karaoke_version": "Search karaoke version"
 }
