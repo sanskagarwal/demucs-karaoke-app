@@ -163,7 +163,7 @@
   "media.inferred_title": "\"{title}\" déduit",
   "media.infer_failed": "Impossible de déduire les métadonnées",
   "media.inferring": "Déduction en cours...",
-  "media.library": "Médias",
+  "media.library": "Chansons",
   "media.live_task_log": "Journal de tâche en direct",
   "media.live_task_log_for": "Journal de tâche en direct #{id}",
   "media.manage": "Gérer les médias existants",
@@ -952,5 +952,11 @@
   "common.details": "Détails",
   "queue.lyrics_on_phone": "Paroles sur mon téléphone",
   "queue.play_next": "Lire ensuite",
-  "queue.play_now_failed": "Impossible de lire ce morceau maintenant"
+  "queue.play_now_failed": "Impossible de lire ce morceau maintenant",
+  "media.karaoke_ready": "Prêt pour karaoké",
+  "media.karaoke_short": "Karaoké",
+  "media.in_queue": "En file",
+  "media.sung_tonight": "Chantée ce soir",
+  "media.add_short": "Ajouter",
+  "media.empty_library": "Aucune chanson. Cherchez sur YouTube depuis la file pour en ajouter."
 }

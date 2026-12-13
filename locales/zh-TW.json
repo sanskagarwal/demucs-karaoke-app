@@ -163,7 +163,7 @@
   "media.inferred_title": "已推斷“{title}”",
   "media.infer_failed": "推斷元數據失敗",
   "media.inferring": "推斷中...",
-  "media.library": "媒體",
+  "media.library": "歌曲",
   "media.live_task_log": "實時任務日誌",
   "media.live_task_log_for": "實時任務日誌 #{id}",
   "media.manage": "管理現有媒體",
@@ -952,5 +952,11 @@
   "common.details": "詳細資料",
   "queue.lyrics_on_phone": "在手機上看歌詞",
   "queue.play_next": "下一首播放",
-  "queue.play_now_failed": "無法立即播放這首歌"
+  "queue.play_now_failed": "無法立即播放這首歌",
+  "media.karaoke_ready": "可卡拉OK",
+  "media.karaoke_short": "伴奏",
+  "media.in_queue": "已在佇列",
+  "media.sung_tonight": "今晚已唱",
+  "media.add_short": "新增",
+  "media.empty_library": "還沒有歌曲。在佇列頁搜尋 YouTube 來新增。"
 }

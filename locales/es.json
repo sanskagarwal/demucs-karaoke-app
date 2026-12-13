@@ -163,7 +163,7 @@
   "media.inferred_title": "Inferido \"{title}\"",
   "media.infer_failed": "No se pudieron inferir los metadatos",
   "media.inferring": "Inferir...",
-  "media.library": "Multimedia",
+  "media.library": "Canciones",
   "media.live_task_log": "Registro de tareas en vivo",
   "media.live_task_log_for": "Registro de tareas en vivo #{id}",
   "media.manage": "Gestionar multimedia existente",
@@ -952,5 +952,11 @@
   "common.details": "Detalles",
   "queue.lyrics_on_phone": "Letra en mi teléfono",
   "queue.play_next": "Reproducir a continuación",
-  "queue.play_now_failed": "No se pudo reproducir esta canción ahora"
+  "queue.play_now_failed": "No se pudo reproducir esta canción ahora",
+  "media.karaoke_ready": "Listo para karaoke",
+  "media.karaoke_short": "Karaoke",
+  "media.in_queue": "En cola",
+  "media.sung_tonight": "Cantada hoy",
+  "media.add_short": "Añadir",
+  "media.empty_library": "Aún no hay canciones. Busca en YouTube desde la cola para añadir una."
 }

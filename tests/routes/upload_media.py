@@ -727,21 +727,38 @@ def test_upload_media_rejects_zip_with_multiple_main_media_files(client, tmp_pat
     finally:
         settings.media_path = original_media
 
-def test_media_management_page_redirects_guests_to_queue(client):
-    """Guests should not browse or edit the media library."""
-    response = client.get("/media", follow_redirects=False)
-    assert response.status_code == 302
-    assert response.headers["location"].endswith("/queue")
+def test_media_page_is_a_simple_sorted_song_list_for_guests(client):
+    """Guests browse songs A-Z, can only add to queue, and see queue/sung markers."""
+    with TestingSessionLocal() as db:
+        zebra = MediaItem(title="Zebra Song", media_path="/media/zebra.mp4", missing=False)
+        apple = MediaItem(title="apple Song", media_path="/media/apple.mp4", missing=False)
+        mango = MediaItem(title="Mango Song", media_path="/media/mango.mp4", missing=False)
+        db.add_all([zebra, apple, mango])
+        db.commit()
+        db.add(QueueItem(media_id=zebra.id, position=1, status=QueueStatus.READY.value))
+        db.add(PlayHistory(media_id=apple.id, title="apple Song", outcome="completed"))
+        db.commit()
+
+    response = client.get("/media")
+
+    assert response.status_code == 200
+    html = response.text
+    assert html.index("apple Song") < html.index("Mango Song") < html.index("Zebra Song")
+    assert 'data-action="add-to-queue"' in html
+    assert 'data-action="edit"' not in html
+    assert 'data-action="delete"' not in html
+    assert 'data-action="upload-media"' not in html
+    assert 'id="media-edit-modal"' not in html
+    assert 'id="media-table"' not in html
+    assert html.count('data-marker="in-queue"') == 1
+    assert html.count('data-marker="sung"') == 1
 
 
 def test_media_management_page_loads(client):
     """Test media management page renders."""
-    authenticate_admin_client(client)
     response = client.get("/media")
     assert response.status_code == 200
-    assert b"Media" in response.content
-    assert b"Manage Existing Media" in response.content
-    assert 'href="/help/features/media-page/#highlights"' in response.text
+    assert b"Songs" in response.content
 
 
 def test_media_management_page_loads_with_media_id_query_param(client):
@@ -825,6 +842,51 @@ def test_media_management_page_uses_database_rows(client):
     assert b"CDG" in content
     assert b"lyrics" in content
     assert b"synced" in content
+
+def test_media_management_page_shows_guest_task_controls_for_own_failed_task(client):
+    """Guests should see retry/delete controls for their own failed queue task."""
+    client.cookies.set("karaoke_guest_id", "guest-owner")
+    with TestingSessionLocal() as db:
+        media = MediaItem(
+            youtube_id="guest-task-media",
+            title="Guest Task Media",
+            media_path="/media/guest-task-media.mp4",
+            missing=True,
+        )
+        db.add(media)
+        db.commit()
+        db.refresh(media)
+
+        queue_item = QueueItem(
+            media_id=media.id,
+            position=1,
+            requested_karaoke=False,
+            user_id="guest-owner",
+            status=QueueStatus.FAILED.value,
+        )
+        db.add(queue_item)
+        db.commit()
+        db.refresh(queue_item)
+
+        task = ProcessingTask(
+            task_type="queue_prepare",
+            source_kind="youtube",
+            target_queue_item_id=queue_item.id,
+            target_media_item_id=media.id,
+            status=ProcessingTaskStatus.FAILED.value,
+            stage="failed",
+            last_error_summary="old error",
+        )
+        db.add(task)
+        db.commit()
+
+    response = client.get("/media")
+
+    assert response.status_code == 200
+    assert b'id="media-task-panel"' in response.content
+    assert b'data-action="retry-task"' in response.content
+    assert b'data-action="delete-task"' in response.content
+    assert b'data-action="cancel-task"' not in response.content
 
 def test_media_management_page_shows_edit_controls_for_admin(client):
     """Admin media library should include edit and delete actions."""

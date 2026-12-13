@@ -16,6 +16,7 @@ from models import (
     Base,
     DemucsHealthResponse,
     MediaItem,
+    PlayHistory,
     LyricsPreset,
     LyricsPresetCreateRequest,
     LyricsPresetUpdateRequest,

@@ -1,196 +1,50 @@
 {% extends "base.html" %}
 
 {% block title %}{{ t('media.library') }} - {{ t('app.karaoke') }}{% endblock %}
-{% block header_icon %}folder_open{% endblock %}
+{% block header_icon %}library_music{% endblock %}
 {% block header_title %}{{ t('media.library') }}{% endblock %}
 
-{% block head %}
-<style>
-    @media (min-width: 1024px) and (max-width: 1280px) {
-        #media-table {
-            width: 100%;
-            table-layout: fixed;
-        }
 
-        #media-table [data-field="title"] {
-            max-width: clamp(12ch, 16vw, 18ch);
-        }
-
-        #media-table th:nth-child(1),
-        #media-table td:nth-child(1) {
-            width: 50%;
-        }
-
-        #media-table th:nth-child(2),
-        #media-table td:nth-child(2) {
-            width: 18%;
-        }
-
-        #media-table th:nth-child(3),
-        #media-table td:nth-child(3) {
-            width: 32%;
-        }
-    }
-
-    @media (min-width: 921px) and (max-width: 1023px) {
-        #media-table {
-            width: 100%;
-            table-layout: fixed;
-        }
-
-        #media-table [data-field="title"] {
-            max-width: clamp(11ch, 18vw, 20ch);
-        }
-
-        #media-table th:nth-child(1),
-        #media-table td:nth-child(1) {
-            width: 50%;
-        }
-
-        #media-table th:nth-child(2),
-        #media-table td:nth-child(2) {
-            width: 18%;
-        }
-
-        #media-table th:nth-child(3),
-        #media-table td:nth-child(3) {
-            width: 32%;
-        }
-
-        #media-table td:last-child > div {
-            justify-content: flex-end;
-        }
-    }
-
-    @media (min-width: 1200px) {
-        #media-table {
-            width: 100%;
-            table-layout: fixed;
-        }
-
-        #media-table [data-field="title"] {
-            max-width: clamp(18ch, 28vw, 40ch);
-        }
-
-        #media-table th:nth-child(1),
-        #media-table td:nth-child(1) {
-            width: 54%;
-        }
-
-        #media-table th:nth-child(2),
-        #media-table td:nth-child(2) {
-            width: 16%;
-        }
-
-        #media-table th:nth-child(3),
-        #media-table td:nth-child(3) {
-            width: 30%;
-        }
-
-        #media-table td:last-child > div {
-            justify-content: flex-end;
-        }
-    }
-
-    @media (min-width: 1024px) {
-        #media-list-scroll {
-            scrollbar-width: none;
-            -ms-overflow-style: none;
-        }
-
-        #media-list-scroll::-webkit-scrollbar {
-            display: none;
-        }
-
-        .media-row-actions {
-            flex-wrap: nowrap !important;
-            overflow-x: auto;
-            scrollbar-width: none;
-            -ms-overflow-style: none;
-        }
-
-        .media-row-actions::-webkit-scrollbar {
-            display: none;
-        }
-
-        .media-row-actions > button {
-            flex-shrink: 0;
-        }
-    }
-</style>
-{% endblock %}
 
 {% block content %}
 <main
-    class="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 pb-12 pt-24 sm:px-6 lg:h-[calc(100dvh-4rem)] lg:overflow-hidden lg:px-8 lg:pb-0"
+    class="mx-auto flex w-full max-w-5xl flex-col gap-3 px-4 pb-12 pt-24 sm:px-6"
     data-is-admin="{{ 'true' if is_admin else 'false' }}"
 >
-    <div class="flex flex-col gap-4 lg:grid lg:h-full lg:min-h-0 lg:grid-cols-[minmax(18rem,23rem)_minmax(0,1fr)] lg:items-start lg:gap-6">
-        <div class="flex min-w-0 flex-col gap-3 lg:self-start">
-            <section class="glass-card rounded-2xl border border-white/10 p-3 sm:p-4">
-                <div class="flex flex-col gap-4">
-                    <div class="max-w-2xl">
-                        <p class="text-[11px] font-bold uppercase tracking-widest text-primary">{{ t('media.digital_archive') }}</p>
-                        <div class="mt-1 flex items-center gap-2">
-                            <h2 class="font-headline text-xl font-black tracking-tight text-on-surface sm:text-2xl">{{ t('media.manage') }}</h2>
-                            <a href="{{ docs_url('features/media-page') }}#highlights" target="_blank" rel="noopener noreferrer" class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-surface-container-highest text-on-surface-variant transition-colors hover:text-primary focus:outline-none focus:ring-2 focus:ring-primary/40" aria-label="{{ t('media.highlights_help') }}" title="{{ t('media.highlights_help') }}">
-                                <span class="material-symbols-outlined text-base">help</span>
-                            </a>
-                        </div>
-                        <p class="mt-1 max-w-xl text-sm text-on-surface-variant">{{ t('media.manage_detail') }}</p>
-                        <div class="mt-3 flex flex-wrap gap-2">
-                            {% if is_admin %}
-                            <button type="button" data-action="upload-media" class="inline-flex items-center gap-2 rounded-full border border-primary/30 bg-primary px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-on-primary">
-                                <span class="material-symbols-outlined text-sm">cloud_upload</span>
-                                {{ t('common.upload_media') }}
-                            </button>
-                            <button type="button" data-action="scan-library" class="inline-flex items-center gap-2 rounded-full border border-white/15 bg-surface-container-high px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-on-surface">
-                                <span class="material-symbols-outlined text-sm">radar</span>
-                                {{ t('media.scan_library') }}
-                            </button>
-                            {% endif %}
-                        </div>
-                    </div>
-                    <div class="grid w-full grid-cols-4 gap-1 sm:gap-2 xl:max-w-none">
-                        <div class="rounded-xl border border-white/10 bg-surface-container-low px-2 py-2">
-                            <p class="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.12em] text-on-surface-variant">{{ t('media.total') }}</p>
-                            <p class="mt-1 text-sm font-black leading-none text-on-surface sm:text-base">{{ media_stats.total }}</p>
-                        </div>
-                        <div class="rounded-xl border border-white/10 bg-surface-container-low px-2 py-2">
-                            <p class="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.12em] text-on-surface-variant">{{ t('common.multi_track') }}</p>
-                            <p class="mt-1 text-sm font-black leading-none text-on-surface sm:text-base">{{ media_stats.with_multi_track }}</p>
-                        </div>
-                        <div class="rounded-xl border border-white/10 bg-surface-container-low px-2 py-2">
-                            <p class="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.12em] text-on-surface-variant">{{ t('common.lyrics') }}</p>
-                            <p class="mt-1 text-sm font-black leading-none text-on-surface sm:text-base">{{ media_stats.with_lyrics }}</p>
-                        </div>
-                        <div class="rounded-xl border border-white/10 bg-surface-container-low px-2 py-2">
-                            <p class="whitespace-nowrap text-[9px] font-bold uppercase tracking-[0.12em] text-on-surface-variant">{{ t('common.missing') }}</p>
-                            <p class="mt-1 text-sm font-black leading-none text-error sm:text-base">{{ media_stats.missing }}</p>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <section class="glass-card rounded-2xl border border-white/10 p-3">
-                <div class="flex flex-col gap-3">
-                    <div class="relative xl:max-w-md xl:flex-1">
-                        <span class="pointer-events-none material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
-                        <input
-                            id="media-search-input"
-                            type="text"
-                            class="h-12 w-full rounded-full border border-white/10 bg-surface-container-highest/40 pl-11 pr-4 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
-                            placeholder="{{ t('media.search_placeholder') }}"
-                            autocomplete="off"
-                        />
-                    </div>
-                    <div class="flex flex-wrap gap-2">
-                        <button type="button" data-cap-filter="all" class="media-cap-filter rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-primary">{{ t('media.all') }}</button>
-                        <button type="button" data-cap-filter="multi" class="media-cap-filter rounded-full border border-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-on-surface-variant">{{ t('common.multi_track') }}</button>
-                        <button type="button" data-cap-filter="lyrics" class="media-cap-filter rounded-full border border-white/10 px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-on-surface-variant">{{ t('common.lyrics') }}</button>
-                    </div>
-                </div>
-            </section>
+    <section class="flex flex-col gap-3">
+        <div class="flex items-center justify-between gap-3">
+            <h2 class="font-headline text-2xl font-black tracking-tight text-on-surface">
+                {{ t('media.library') }}
+                <span class="ml-1 text-base font-bold text-on-surface-variant">{{ media_stats.total }}</span>
+            </h2>
+            {% if is_admin %}
+            <div class="flex shrink-0 items-center gap-2">
+                <button type="button" data-action="upload-media" class="inline-flex h-9 items-center gap-1.5 rounded-full bg-primary px-3 text-xs font-bold text-on-primary" title="{{ t('common.upload_media') }}">
+                    <span class="material-symbols-outlined text-base">cloud_upload</span>
+                    <span class="hidden sm:inline">{{ t('common.upload_media') }}</span>
+                </button>
+                <button type="button" data-action="scan-library" class="inline-flex h-9 w-9 items-center justify-center rounded-full bg-surface-container-high text-on-surface" title="{{ t('media.scan_library') }}" aria-label="{{ t('media.scan_library') }}">
+                    <span class="material-symbols-outlined text-base">radar</span>
+                </button>
+            </div>
+            {% endif %}
+        </div>
+        <div class="relative">
+            <span class="pointer-events-none material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-on-surface-variant">search</span>
+            <input
+                id="media-search-input"
+                type="search"
+                class="h-11 w-full rounded-full border border-white/10 bg-surface-container-highest/40 pl-11 pr-4 text-sm text-on-surface focus:outline-none focus:ring-2 focus:ring-primary/40"
+                placeholder="{{ t('media.search_placeholder') }}"
+                autocomplete="off"
+            />
+        </div>
+        <div class="flex gap-2">
+            <button type="button" data-cap-filter="all" class="media-cap-filter rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">{{ t('media.all') }}</button>
+            <button type="button" data-cap-filter="multi" class="media-cap-filter rounded-full border border-white/10 px-3 py-1.5 text-xs font-bold text-on-surface-variant">{{ t('media.karaoke_ready') }}</button>
+            <button type="button" data-cap-filter="lyrics" class="media-cap-filter rounded-full border border-white/10 px-3 py-1.5 text-xs font-bold text-on-surface-variant">{{ t('common.lyrics') }}</button>
+        </div>
+    </section>
 
             {% if is_admin or task_items %}
             <section
@@ -289,170 +143,65 @@
                 </div>
             </section>
             {% endif %}
-        </div>
 
-        <section class="min-w-0 lg:flex lg:h-full lg:min-h-0 lg:flex-col">
-            <div class="space-y-3 md:hidden" id="media-cards-list">
-                {% for item in media_items %}
-                <article
-                    class="media-item-card rounded-xl border border-white/10 bg-surface-container-low p-4"
-                    data-item-id="{{ item.id }}"
-                    data-title="{{ item.title|lower }}"
-                    data-artist="{{ (item.artist or '')|lower }}"
-                    data-media-path="{{ item.media_path }}"
-                    data-lyrics-path="{{ item.lyrics_path or '' }}"
-                    data-thumbnail="{{ item.thumbnail|public_url if item.thumbnail else app_url('/static/karaoke-icon.png') }}"
-                    data-has-multi-track="{{ 'true' if item.has_multi_track else 'false' }}"
-                    data-has-lyrics="{{ 'true' if item.has_lyrics else 'false' }}"
-                    data-lyrics-kind="{{ item.lyrics_kind or '' }}"
-                    data-missing="{{ 'true' if item.status == 'missing' else 'false' }}"
-                >
-                    <div class="flex items-start gap-3">
-                        <div class="h-16 w-16 shrink-0 overflow-hidden rounded-lg bg-surface-container-high">
-                            {% if item.thumbnail %}
-                            <img src="{{ item.thumbnail|public_url }}" alt="{{ item.title }} {{ t('media.cover') }}" class="h-full w-full object-cover" loading="lazy" decoding="async" />
-                            {% else %}
-                            <div class="flex h-full w-full items-center justify-center">
-                                <span class="material-symbols-outlined text-on-surface-variant">music_note</span>
-                            </div>
-                            {% endif %}
-                        </div>
-                        <div class="min-w-0 flex-1">
-                            <div class="flex items-start gap-2">
-                                <div class="min-w-0 flex-1">
-                                    <h3 data-field="title" class="truncate text-base font-bold text-on-surface">{{ item.title }}</h3>
-                                    <p data-field="artist" class="truncate text-sm text-on-surface-variant">{{ item.artist or t('common.unknown_artist') }}</p>
-                                </div>
-                                {% if is_admin and item.status != "missing" %}
-                                <button
-                                    type="button"
-                                    data-action="edit"
-                                    aria-label="{{ t('media.edit_media_details') }}"
-                                    class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-white/15 bg-surface-container-high/90 text-on-surface transition-transform hover:scale-105 active:scale-95"
-                                >
-                                    <span class="material-symbols-outlined text-[18px]">edit</span>
-                                </button>
-                                {% endif %}
-                            </div>
-                            <div class="mt-2 flex flex-wrap gap-1.5">
-                                {% if item.status == "missing" %}
-                                <span class="rounded-full border border-error/40 bg-error/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-error">{{ t('common.missing') }}</span>
-                                {% endif %}
-                                <span class="rounded-full border border-secondary/30 bg-secondary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-secondary {% if not item.has_multi_track %}hidden{% endif %}">{{ t('common.multi_track') }}</span>
-                                <span
-                                    data-lyrics-chip="media"
-                                    class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest {% if not item.has_lyrics %}hidden{% endif %} {% if item.lyrics_kind == 'json' %}border border-tertiary/30 bg-tertiary/10 text-tertiary{% elif item.lyrics_kind == 'cdg' %}border border-secondary/30 bg-secondary/10 text-secondary{% else %}border border-primary/30 bg-primary/10 text-primary{% endif %}"
-                                >
-                                    {% if item.lyrics_kind == 'json' %}
-                                    {{ t('media.lyrics_synced') }}
-                                    {% elif item.lyrics_kind == 'cdg' %}
-                                    {{ t('media.lyrics_cdg') }}
-                                    {% else %}
-                                    {{ t('media.lyrics_plain') }}
-                                    {% endif %}
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="mt-4 flex flex-wrap items-end justify-end gap-2">
-
-                        <button type="button" data-action="add-to-queue" {% if item.status == "missing" %}disabled{% endif %} class="rounded-full bg-primary px-3 py-1.5 text-xs font-black uppercase tracking-wider text-on-primary {% if item.status == 'missing' %}cursor-not-allowed opacity-60{% endif %}">{{ t('common.add_to_queue') }}</button>
-                        {% if is_admin %}
-                        <button type="button" data-action="delete" class="rounded-full border border-error/30 bg-error/10 px-3 py-1.5 text-xs font-black uppercase tracking-wider text-error">{{ t('common.delete') }}</button>
-                        {% endif %}
-                    </div>
-                </article>
-                {% endfor %}
+    <section id="media-cards-list" class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+        {% for item in media_items %}
+        {% set is_missing = item.status == "missing" %}
+        <article
+            class="media-item-card flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-surface-container-low p-2.5 {% if is_missing %}opacity-60{% endif %}"
+            data-item-id="{{ item.id }}"
+            data-title="{{ item.title|lower }}"
+            data-artist="{{ (item.artist or '')|lower }}"
+            data-media-path="{{ item.media_path }}"
+            data-lyrics-path="{{ item.lyrics_path or '' }}"
+            data-thumbnail="{{ item.thumbnail|public_url if item.thumbnail else app_url('/static/karaoke-icon.png') }}"
+            data-has-multi-track="{{ 'true' if item.has_multi_track else 'false' }}"
+            data-has-lyrics="{{ 'true' if item.has_lyrics else 'false' }}"
+            data-lyrics-kind="{{ item.lyrics_kind or '' }}"
+            data-missing="{{ 'true' if is_missing else 'false' }}"
+        >
+            <div class="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-container-high">
+                {% if item.thumbnail %}
+                <img src="{{ item.thumbnail|public_url }}" alt="{{ item.title }} {{ t('media.cover') }}" class="h-full w-full object-cover" loading="lazy" decoding="async" />
+                {% else %}
+                <div class="flex h-full w-full items-center justify-center">
+                    <span class="material-symbols-outlined text-on-surface-variant">music_note</span>
+                </div>
+                {% endif %}
             </div>
-
-            <div class="hidden min-h-0 flex-1 flex-col rounded-2xl border border-white/10 bg-surface-container-low md:flex lg:overflow-hidden">
-                <div id="media-list-scroll" class="min-h-0 flex-1 overflow-x-auto lg:overflow-y-auto lg:overscroll-contain lg:pr-2">
-                    <table class="min-w-full divide-y divide-white/10" id="media-table">
-                        <thead class="bg-surface-container-highest/60">
-                            <tr class="text-left text-[11px] font-bold uppercase tracking-[0.16em] text-on-surface-variant">
-                                <th class="px-4 py-3">{{ t('media.title_artist') }}</th>
-                                <th class="px-4 py-3">{{ t('media.capabilities') }}</th>
-                                <th class="px-4 py-3">{{ t('common.actions') }}</th>
-                            </tr>
-                        </thead>
-                        <tbody class="divide-y divide-white/10" id="media-table-body">
-                            {% for item in media_items %}
-                            <tr
-                                class="media-item-row"
-                                data-item-id="{{ item.id }}"
-                                data-title="{{ item.title|lower }}"
-                                data-artist="{{ (item.artist or '')|lower }}"
-                                data-media-path="{{ item.media_path }}"
-                                data-lyrics-path="{{ item.lyrics_path or '' }}"
-                                data-thumbnail="{{ item.thumbnail|public_url if item.thumbnail else app_url('/static/karaoke-icon.png') }}"
-                                data-has-multi-track="{{ 'true' if item.has_multi_track else 'false' }}"
-                                data-has-lyrics="{{ 'true' if item.has_lyrics else 'false' }}"
-                                data-lyrics-kind="{{ item.lyrics_kind or '' }}"
-                                data-missing="{{ 'true' if item.status == 'missing' else 'false' }}"
-                            >
-                                <td class="px-4 py-3">
-                                    <div class="flex items-center gap-3">
-                                        <div class="h-12 w-12 shrink-0 overflow-hidden rounded-md bg-surface-container-high">
-                                            {% if item.thumbnail %}
-                                            <img src="{{ item.thumbnail|public_url }}" alt="{{ item.title }} {{ t('media.cover') }}" class="h-full w-full object-cover" loading="lazy" decoding="async" />
-                                            {% else %}
-                                            <div class="flex h-full w-full items-center justify-center">
-                                                <span class="material-symbols-outlined text-on-surface-variant">music_note</span>
-                                            </div>
-                                            {% endif %}
-                                        </div>
-                                        <div class="min-w-0">
-                                            <p data-field="title" class="truncate text-sm font-bold text-on-surface">{{ item.title }}</p>
-                                            <p data-field="artist" class="truncate text-xs text-on-surface-variant">{{ item.artist or t('common.unknown_artist') }}</p>
-                                        </div>
-                                    </div>
-                                </td>
-                                <td class="px-4 py-3">
-                                    <div class="flex flex-wrap gap-1.5">
-                                        {% if item.status == "missing" %}
-                                        <span class="inline-flex items-center rounded-full border border-error/40 bg-error/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-widest text-error">{{ t('common.missing') }}</span>
-                                        {% elif item.has_multi_track or item.has_lyrics %}
-                                        <span class="rounded-full border border-secondary/30 bg-secondary/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-secondary {% if not item.has_multi_track %}hidden{% endif %}">{{ t('common.multi_track') }}</span>
-                                        <span
-                                            data-lyrics-chip="media"
-                                            class="rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest {% if not item.has_lyrics %}hidden{% endif %} {% if item.lyrics_kind == 'json' %}border border-tertiary/30 bg-tertiary/10 text-tertiary{% elif item.lyrics_kind == 'cdg' %}border border-secondary/30 bg-secondary/10 text-secondary{% else %}border border-primary/30 bg-primary/10 text-primary{% endif %}"
-                                        >
-                                            {% if item.lyrics_kind == 'json' %}
-                                            {{ t('media.lyrics_synced') }}
-                                            {% elif item.lyrics_kind == 'cdg' %}
-                                            {{ t('media.lyrics_cdg') }}
-                                            {% else %}
-                                            {{ t('media.lyrics_plain') }}
-                                            {% endif %}
-                                        </span>
-                                        {% else %}
-                                        <span class="rounded-full border border-white/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">{{ t('common.basic') }}</span>
-                                        {% endif %}
-                                    </div>
-                                </td>
-                                <td class="px-4 py-3">
-                                    <div class="media-row-actions flex flex-wrap gap-1.5">
-                                        <button type="button" data-action="add-to-queue" {% if item.status == "missing" %}disabled{% endif %} class="shrink-0 whitespace-nowrap rounded-full bg-primary px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-on-primary {% if item.status == 'missing' %}cursor-not-allowed opacity-60{% endif %}">{{ t('common.add_to_queue') }}</button>
-                                        {% if is_admin and item.status != "missing" %}
-                                        <button type="button" data-action="edit" class="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-white/15 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-on-surface">
-                                            <span class="material-symbols-outlined text-[14px]">edit</span>
-                                            {{ t('common.edit') }}
-                                        </button>
-                                        {% endif %}
-                                        {% if is_admin %}
-                                        <button type="button" data-action="delete" class="shrink-0 whitespace-nowrap rounded-full border border-error/30 bg-error/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-error">{{ t('common.delete') }}</button>
-                                        {% endif %}
-                                    </div>
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+            <div class="min-w-0 flex-1">
+                <p data-field="title" class="truncate text-sm font-bold text-on-surface">{{ item.title }}</p>
+                <p data-field="artist" class="truncate text-xs text-on-surface-variant">{{ item.artist or t('common.unknown_artist') }}</p>
+                <div class="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-[11px] font-bold leading-none">
+                    {% if is_missing %}
+                    <span class="text-error">{{ t('common.missing') }}</span>
+                    {% endif %}
+                    <span data-multi-chip class="inline-flex items-center gap-0.5 text-secondary {% if not item.has_multi_track %}hidden{% endif %}" title="{{ t('media.karaoke_ready') }}"><span class="material-symbols-outlined text-sm leading-none">mic_off</span>{{ t('media.karaoke_short') }}</span>
+                    <span data-lyrics-chip="media" class="inline-flex items-center gap-0.5 text-primary {% if not item.has_lyrics %}hidden{% endif %}" title="{{ t('common.lyrics') }}"><span class="material-symbols-outlined text-sm leading-none">lyrics</span>{{ t('common.lyrics') }}</span>
+                    {% if item.id in queued_media_ids %}
+                    <span data-marker="in-queue" class="inline-flex items-center gap-0.5 text-tertiary"><span class="material-symbols-outlined text-sm leading-none">queue_music</span>{{ t('media.in_queue') }}</span>
+                    {% elif item.id in sung_media_ids %}
+                    <span data-marker="sung" class="inline-flex items-center gap-0.5 text-on-surface-variant"><span class="material-symbols-outlined text-sm leading-none">check</span>{{ t('media.sung_tonight') }}</span>
+                    {% endif %}
                 </div>
             </div>
-            <p id="media-empty-state" class="hidden rounded-xl border border-white/10 bg-surface-container-low px-4 py-5 text-center text-sm text-on-surface-variant">{{ t('media.empty_filter') }}</p>
-        </section>
-    </div>
+            <div class="flex shrink-0 items-center gap-1">
+                {% if is_admin and not is_missing %}
+                <button type="button" data-action="edit" data-icon-only class="inline-flex h-9 w-9 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-high" title="{{ t('common.edit') }}" aria-label="{{ t('media.edit_media_details') }}">
+                    <span class="material-symbols-outlined text-[18px]">edit</span>
+                </button>
+                {% endif %}
+                {% if is_admin %}
+                <button type="button" data-action="delete" data-icon-only class="inline-flex h-9 w-9 items-center justify-center rounded-full text-error/80 hover:bg-error/10" title="{{ t('common.delete') }}" aria-label="{{ t('common.delete') }}">
+                    <span class="material-symbols-outlined text-[18px]">delete</span>
+                </button>
+                {% endif %}
+                <button type="button" data-action="add-to-queue" {% if is_missing %}disabled{% endif %} class="min-w-16 rounded-full bg-primary px-3 py-2 text-xs font-bold text-on-primary disabled:cursor-not-allowed disabled:opacity-60">{{ t('media.add_short') }}</button>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+    <p id="media-empty-state" class="{% if media_items %}hidden {% endif %}rounded-xl border border-white/10 bg-surface-container-low px-4 py-5 text-center text-sm text-on-surface-variant">{{ t('media.empty_filter') if media_items else t('media.empty_library') }}</p>
 </main>
 
 <div id="media-toast" class="pointer-events-none fixed bottom-4 right-4 z-50 translate-y-3 rounded-lg border border-primary/30 bg-surface-container px-4 py-2 text-sm text-on-surface opacity-0 transition-all duration-200">

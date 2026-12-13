@@ -163,7 +163,7 @@ def test_queue_page_loads(client):
     assert 'id="stage-remote-seek-forward-btn"' in response.text
     assert 'id="qr-toggle-btn"' not in response.text
     assert 'id="queue-library-shortcuts"' in response.text
-    assert 'href="/media"' not in response.text
+    assert 'href="/media"' in response.text
     assert 'href="/upload"' in response.text
     assert 'href="/queue/lyrics"' in response.text
     assert 'accept=".lrc,.txt,.json,.ttml"' in response.text
@@ -346,7 +346,7 @@ def test_queue_page_shows_admin_queue_controls(client):
     assert "skipToSong(" not in response.text
     assert 'aria-label="Stage"' in response.text
     assert 'aria-label="Settings"' in response.text
-    assert 'aria-label="Media"' in response.text
+    assert 'aria-label="Songs"' in response.text
     assert 'aria-label="Upload"' not in response.text
 
 def test_stage_page_requires_admin(client):
@@ -553,7 +553,7 @@ def test_settings_page_loads_for_admin(client):
     assert 'id="ffmpeg_audio_codec"' in response.text
     assert b"Admin Access" not in response.content
     assert 'aria-label="Settings"' in response.text
-    assert 'aria-label="Media"' in response.text
+    assert 'aria-label="Songs"' in response.text
     assert 'aria-label="Upload"' not in response.text
     assert "shield_person" not in response.text
 

@@ -163,7 +163,7 @@
   "media.inferred_title": "Inferred \"{title}\"",
   "media.infer_failed": "Failed to infer metadata",
   "media.inferring": "Inferring...",
-  "media.library": "Media",
+  "media.library": "Songs",
   "media.live_task_log": "Live Task Log",
   "media.live_task_log_for": "Live Task Log #{id}",
   "media.manage": "Manage Existing Media",
@@ -952,5 +952,11 @@
   "common.details": "Details",
   "queue.lyrics_on_phone": "Lyrics on my phone",
   "queue.play_next": "Play next",
-  "queue.play_now_failed": "Could not play this song now"
+  "queue.play_now_failed": "Could not play this song now",
+  "media.karaoke_ready": "Karaoke-ready",
+  "media.karaoke_short": "Karaoke",
+  "media.in_queue": "In queue",
+  "media.sung_tonight": "Sung tonight",
+  "media.add_short": "Add",
+  "media.empty_library": "No songs yet. Search YouTube on the queue page to add one."
 }

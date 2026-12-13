@@ -968,7 +968,7 @@ function setButtonsForAction(itemId, action, options = {}) {
     getMediaItemNodes(itemId).forEach((node) => {
         node.querySelectorAll(`button[data-action="${action}"]`).forEach((button) => {
             button.disabled = disabled;
-            if (label !== null) {
+            if (label !== null && !button.hasAttribute("data-icon-only")) {
                 button.textContent = label;
             }
             button.classList.toggle("opacity-60", disabled);
@@ -988,8 +988,6 @@ function updateMediaItemDisplay(itemId, title, artist, hasMulti, hasLyrics, lyri
     const normalizedTitle = title.trim();
     const normalizedArtist = normalizeArtistValue(artist);
     const normalizedLyricsKind = String(lyricsKind || "").trim().toLowerCase();
-    const hasSyncedLyrics = normalizedLyricsKind === "json";
-    const hasCdgLyrics = normalizedLyricsKind === "cdg";
     const nodes = getMediaItemNodes(itemId);
     nodes.forEach((node) => {
         node.dataset.title = normalizedTitle.toLowerCase();
@@ -1001,7 +999,7 @@ function updateMediaItemDisplay(itemId, title, artist, hasMulti, hasLyrics, lyri
         setItemFieldText(node, "title", normalizedTitle);
         setItemFieldText(node, "artist", normalizedArtist || t("common.unknown_artist"));
         
-        const multiChip = node.querySelector('.rounded-full.bg-secondary\\/10');
+        const multiChip = node.querySelector('[data-multi-chip]');
         const lyricsChip = node.querySelector('[data-lyrics-chip="media"]');
         
         if (multiChip) {
@@ -1009,26 +1007,6 @@ function updateMediaItemDisplay(itemId, title, artist, hasMulti, hasLyrics, lyri
         }
         if (lyricsChip) {
             lyricsChip.classList.toggle("hidden", !hasLyrics);
-            lyricsChip.className = [
-                "rounded-full",
-                "px-2",
-                "py-0.5",
-                "text-[10px]",
-                "font-bold",
-                "uppercase",
-                "tracking-widest",
-                hasSyncedLyrics
-                    ? "border border-tertiary/30 bg-tertiary/10 text-tertiary"
-                    : hasCdgLyrics
-                        ? "border border-secondary/30 bg-secondary/10 text-secondary"
-                    : "border border-primary/30 bg-primary/10 text-primary",
-                hasLyrics ? "" : "hidden",
-            ].filter(Boolean).join(" ");
-            lyricsChip.textContent = hasSyncedLyrics
-                ? t("media.lyrics_synced")
-                : hasCdgLyrics
-                    ? t("media.lyrics_cdg")
-                    : t("media.lyrics_plain");
         }
 
         const titleImage = node.querySelector("img[alt]");
@@ -1910,7 +1888,7 @@ async function addToQueue(itemNode) {
     } catch (error) {
         const message = error instanceof Error ? error.message : t("media.queue_failed");
         showToast(message);
-        setButtonsForAction(itemId, "add-to-queue", { disabled: false, label: t("common.add_to_queue") });
+        setButtonsForAction(itemId, "add-to-queue", { disabled: false, label: t("media.add_short") });
     }
 }
 
@@ -1944,7 +1922,7 @@ async function deleteItem(itemNode) {
         const message = error instanceof Error ? error.message : t("media.delete_failed");
         showToast(message);
         setButtonsForAction(itemId, "delete", { disabled: false, label: t("common.delete") });
-        setButtonsForAction(itemId, "add-to-queue", { disabled: false, label: t("common.add_to_queue") });
+        setButtonsForAction(itemId, "add-to-queue", { disabled: false, label: t("media.add_short") });
         setButtonsForAction(itemId, "edit", { disabled: false });
     }
 }

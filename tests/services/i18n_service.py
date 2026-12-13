@@ -15,8 +15,8 @@ def test_catalogs_are_loaded_once_for_repeated_translation_and_payload(monkeypat
     i18n_service.load_catalogs.cache_clear()
     monkeypatch.setattr(Path, "read_text", tracked_read_text)
     try:
-        assert i18n_service.translate("en", "media.library") == "Media"
-        assert i18n_service.translate("en", "media.library") == "Media"
+        assert i18n_service.translate("en", "media.library") == "Songs"
+        assert i18n_service.translate("en", "media.library") == "Songs"
         assert "en" in i18n_service.catalog_payload()
         assert len(catalog_reads) == len(i18n_service.SUPPORTED_LOCALES)
     finally:
@@ -30,7 +30,7 @@ def test_cached_catalogs_preserve_fallback_and_interpolation():
             i18n_service.translate("en", "media.queued", title="Test Song")
             == 'Queued "Test Song"'
         )
-        assert i18n_service.translate("unsupported", "media.library") == "Media"
+        assert i18n_service.translate("unsupported", "media.library") == "Songs"
         assert i18n_service.translate("en", "missing.translation.key") == "missing.translation.key"
         assert i18n_service.translate("en", "media.queued") == 'Queued "{title}"'
     finally:

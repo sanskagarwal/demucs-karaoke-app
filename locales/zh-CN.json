@@ -163,7 +163,7 @@
   "media.inferred_title": "已推断“{title}”",
   "media.infer_failed": "推断元数据失败",
   "media.inferring": "推断中...",
-  "media.library": "媒体",
+  "media.library": "歌曲",
   "media.live_task_log": "实时任务日志",
   "media.live_task_log_for": "实时任务日志 #{id}",
   "media.manage": "管理现有媒体",
@@ -952,5 +952,11 @@
   "common.details": "详情",
   "queue.lyrics_on_phone": "在手机上看歌词",
   "queue.play_next": "下一首播放",
-  "queue.play_now_failed": "无法立即播放这首歌"
+  "queue.play_now_failed": "无法立即播放这首歌",
+  "media.karaoke_ready": "可卡拉OK",
+  "media.karaoke_short": "伴奏",
+  "media.in_queue": "已在队列",
+  "media.sung_tonight": "今晚已唱",
+  "media.add_short": "添加",
+  "media.empty_library": "还没有歌曲。在队列页搜索 YouTube 来添加。"
 }

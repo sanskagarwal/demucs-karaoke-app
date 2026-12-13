@@ -163,7 +163,7 @@
   "media.inferred_title": "Rilevato \"{title}\"",
   "media.infer_failed": "Impossibile dedurre i metadati",
   "media.inferring": "Rilevamento in corso...",
-  "media.library": "Media",
+  "media.library": "Brani",
   "media.live_task_log": "Log attività in tempo reale",
   "media.live_task_log_for": "Log attività in tempo reale #{id}",
   "media.manage": "Gestisci elementi multimediali esistenti",
@@ -952,5 +952,11 @@
   "common.details": "Dettagli",
   "queue.lyrics_on_phone": "Testo sul mio telefono",
   "queue.play_next": "Riproduci dopo",
-  "queue.play_now_failed": "Impossibile riprodurre ora questo brano"
+  "queue.play_now_failed": "Impossibile riprodurre ora questo brano",
+  "media.karaoke_ready": "Pronto per karaoke",
+  "media.karaoke_short": "Karaoke",
+  "media.in_queue": "In coda",
+  "media.sung_tonight": "Cantata stasera",
+  "media.add_short": "Aggiungi",
+  "media.empty_library": "Ancora nessun brano. Cerca su YouTube dalla coda per aggiungerne uno."
 }

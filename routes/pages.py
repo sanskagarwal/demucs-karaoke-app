@@ -11,7 +11,9 @@ from fastapi.templating import Jinja2Templates
 from jinja2 import pass_context
 from sqlalchemy.orm import Session
 from database import get_db
-from models import MediaItem, QueueStatus
+from datetime import timedelta
+
+from models import MediaItem, PlayHistory, QueueItem, QueueStatus, utc_now
 from routes.auth import get_admin_user
 from services.queue_service import QueueService
 from services.media_library_service import MediaLibraryService
@@ -417,11 +419,30 @@ async def settings_page(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/media", response_class=HTMLResponse)
 async def media_management_page(request: Request, db: Session = Depends(get_db)):
-    """Media management page backed by persisted media library rows (admins only)."""
+    """Song library: everyone can browse and queue; admins also edit/delete."""
     is_admin = get_admin_user(request, db) is not None
-    if not is_admin:
-        return RedirectResponse(url=app_url("/queue"), status_code=302)
-    media_items = media_library_service.list_media_items(db)
+    media_items = sorted(
+        media_library_service.list_media_items(db),
+        key=lambda item: ((item.get("title") or "").casefold(), item.get("id") or 0),
+    )
+    queued_media_ids = {
+        media_id
+        for (media_id,) in db.query(QueueItem.media_id)
+        .filter(
+            QueueItem.status.in_(QueueService.ACTIVE_QUEUE_STATUSES),
+            QueueItem.media_id.isnot(None),
+        )
+        .all()
+    }
+    sung_media_ids = {
+        media_id
+        for (media_id,) in db.query(PlayHistory.media_id)
+        .filter(
+            PlayHistory.media_id.isnot(None),
+            PlayHistory.played_at >= utc_now() - timedelta(hours=12),
+        )
+        .all()
+    }
     media_stats = media_library_service.get_media_stats(db)
     task_items = processing_task_service.list_tasks_for_viewer(
         db,
@@ -440,6 +461,8 @@ async def media_management_page(request: Request, db: Session = Depends(get_db))
             "media_stats": media_stats,
             "is_admin": is_admin,
             "task_items": task_items,
+            "queued_media_ids": queued_media_ids,
+            "sung_media_ids": sung_media_ids,
         },
     )
 
