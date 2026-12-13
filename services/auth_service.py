@@ -164,8 +164,8 @@ class AuthService:
 
     @staticmethod
     def _validate_password(password: str) -> None:
-        if len(password) < 12:
-            raise ValueError("Password must be at least 12 characters")
+        if len(password) < 5:
+            raise ValueError("Password must be at least 5 characters")
 
 
 def _utc_now() -> datetime:
