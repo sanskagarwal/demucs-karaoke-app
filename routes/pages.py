@@ -417,6 +417,14 @@ async def settings_page(request: Request, db: Session = Depends(get_db)):
     )
 
 
+@router.get("/host", response_class=HTMLResponse)
+async def host_page(request: Request, db: Session = Depends(get_db)):
+    """Admin control panel for running the party."""
+    if get_admin_user(request, db) is None:
+        return RedirectResponse(url=app_url("/login"), status_code=302)
+    return templates.TemplateResponse(request, "host.html", {"request": request})
+
+
 @router.get("/media", response_class=HTMLResponse)
 async def media_management_page(request: Request, db: Session = Depends(get_db)):
     """Song library: everyone can browse and queue; admins also edit/delete."""

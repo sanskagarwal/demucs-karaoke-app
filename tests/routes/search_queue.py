@@ -1615,3 +1615,71 @@ def test_media_management_page_renders_indeterminate_progress_mode(client):
     assert f'data-task-id="{task.id}"' in response.text
     assert 'data-task-progress-stage="whisperx"' in response.text
     assert 'data-task-progress-mode="indeterminate"' in response.text
+
+
+def test_get_queue_reports_place_in_processing_line(client):
+    """Songs are prepared one at a time, so each one reports how many are ahead of it."""
+    item_ids = [
+        client.post("/api/queue/", json={"youtube_id": f"line-{index}", "title": f"Line {index}"}).json()["id"]
+        for index in range(2)
+    ]
+    with TestingSessionLocal() as db:
+        for item_id in item_ids:
+            db.add(
+                ProcessingTask(
+                    task_type="queue_prepare",
+                    source_kind="youtube",
+                    target_queue_item_id=item_id,
+                    status=ProcessingTaskStatus.PENDING.value,
+                    stage="queued",
+                )
+            )
+            db.commit()
+
+    queue = {item["id"]: item for item in client.get("/api/queue/").json()}
+
+    assert [queue[item_id]["processing_ahead"] for item_id in item_ids] == [0, 1]
+
+
+def test_add_to_queue_auto_lyrics_resolves_lyrics_server_side(client, monkeypatch):
+    """One-tap adds ask the server to find lyrics like the config sheet does."""
+    import routes.queue as queue_routes
+    from services.lyrics_types import InferredSong, LyricsPayload
+
+    calls = []
+
+    class _FakeLyrics:
+        async def resolve_lyrics_detailed(self, title, artist=None, youtube_title=None, infer=True, channel=None, duration=None):
+            calls.append({"title": title, "channel": channel, "duration": duration})
+            inferred = InferredSong(title="Clean Title", artist="Real Artist", source="test")
+            return LyricsPayload(lyrics="[00:01.00]Hello", is_synced=True, provider="test", inferred_song=inferred), inferred
+
+    monkeypatch.setattr(queue_routes, "lyrics_service", _FakeLyrics())
+
+    response = client.post(
+        "/api/queue/",
+        json={
+            "youtube_id": "auto-lyrics-1",
+            "title": "Clean Title (Official Video)",
+            "artist": "Some Channel",
+            "is_karaoke": True,
+            "auto_lyrics": True,
+            "duration_seconds": 200,
+        },
+    )
+
+    assert response.status_code == 200
+    assert response.json()["title"] == "Clean Title"
+    assert calls == [{"title": "Clean Title (Official Video)", "channel": "Some Channel", "duration": 200}]
+    with TestingSessionLocal() as db:
+        row = db.query(QueueItem).filter(QueueItem.id == response.json()["id"]).first()
+        assert row.requested_lyrics_alignment is True
+        assert row.process_lyrics_lines is True
+
+    calls.clear()
+    plain = client.post(
+        "/api/queue/",
+        json={"youtube_id": "auto-lyrics-2", "title": "Plain", "is_karaoke": False, "auto_lyrics": True},
+    )
+    assert plain.status_code == 200
+    assert calls == []

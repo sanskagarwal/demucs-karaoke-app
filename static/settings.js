@@ -936,6 +936,12 @@ async function loadSettings() {
 }
 
 async function saveSettings() {
+    // Collapsed sections hide invalid fields, so open them before the browser reports the error.
+    let collapsedSection = form.querySelector?.(":invalid:not(fieldset)")?.parentElement?.closest("details");
+    while (collapsedSection) {
+        collapsedSection.open = true;
+        collapsedSection = collapsedSection.parentElement?.closest("details");
+    }
     if (!form.reportValidity()) {
         return false;
     }

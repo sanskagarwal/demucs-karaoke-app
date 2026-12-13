@@ -72,24 +72,29 @@
                         </div>
                     </div>
                 </div>
-                <a href="{{ app_url('/queue') }}" class="flex-none text-primary active:scale-95 transition-transform p-1.5 hover:bg-primary/10 rounded-full sm:p-2 {% if is_active_path(request, '/queue') or request.url.path == app_url('/') %}bg-primary/10{% endif %}" aria-label="{{ t('queue.title') }}">
-                    <span class="material-symbols-outlined">queue_music</span>
-                </a>
-                <a href="{{ app_url('/media') }}" class="flex-none text-primary active:scale-95 transition-transform p-1.5 hover:bg-primary/10 rounded-full sm:p-2 {% if is_active_path(request, '/media') %}bg-primary/10{% endif %}" aria-label="{{ t('media.library') }}">
-                    <span class="material-symbols-outlined">library_music</span>
-                </a>
-              {% if request.cookies.get("karaoke_admin_session") %}
-                <a href="{{ app_url('/stage') }}" class="flex-none text-primary active:scale-95 transition-transform p-1.5 hover:bg-primary/10 rounded-full sm:p-2 {% if is_active_path(request, '/stage') %}bg-primary/10{% endif %}" aria-label="{{ t('stage.title') }}">
-                    <span class="material-symbols-outlined">live_tv</span>
-                </a>
-               <a href="{{ app_url('/settings') }}" class="flex-none text-primary active:scale-95 transition-transform p-1.5 hover:bg-primary/10 rounded-full sm:p-2 {% if is_active_path(request, '/settings') %}bg-primary/10{% endif %}" aria-label="{{ t('nav.settings') }}">
-                    <span class="material-symbols-outlined">settings</span>
-                </a>
-                {% endif %}
             </nav>
         </div>
     </header>
     {% block content %}{% endblock %}
+    {% block tab_bar %}
+    {% set on_queue_page = request.url.path == app_url('/queue') or request.url.path == app_url('/') %}
+    <nav id="app-tab-bar" class="app-tab-bar" aria-label="{{ t('nav.tabs') }}">
+        <a href="{{ app_url('/queue') }}#queue" data-tab-link="queue" class="app-tab {% if on_queue_page %}is-active{% endif %}">
+            <span class="material-symbols-outlined">queue_music</span><span>{{ t('nav.queue') }}</span>
+        </a>
+        <a href="{{ app_url('/media') }}" data-tab-link="songs" class="app-tab {% if is_active_path(request, '/media') %}is-active{% endif %}">
+            <span class="material-symbols-outlined">library_music</span><span>{{ t('nav.songs') }}</span>
+        </a>
+        <a href="{{ app_url('/queue') }}#remote" data-tab-link="remote" class="app-tab {% if is_active_path(request, '/queue/lyrics') %}is-active{% endif %}">
+            <span class="material-symbols-outlined">settings_remote</span><span>{{ t('nav.remote') }}</span>
+        </a>
+        {% if request.cookies.get("karaoke_admin_session") %}
+        <a href="{{ app_url('/host') }}" data-tab-link="host" class="app-tab {% if is_active_path(request, '/host') or is_active_path(request, '/settings') %}is-active{% endif %}">
+            <span class="material-symbols-outlined">tune</span><span>{{ t('nav.host') }}</span>
+        </a>
+        {% endif %}
+    </nav>
+    {% endblock %}
     <script>
         window.KARAOKE_BASE_PATH = {{ app_url('') | tojson }};
         window.KARAOKE_LOCALE = {{ current_locale(request) | tojson }};

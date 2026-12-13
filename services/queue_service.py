@@ -193,7 +193,7 @@ class QueueService:
         """
         items = self._get_active_queue_items(db, limit=limit)
         active_tasks = self._active_tasks_for_queue_items(db, [item.id for item in items])
-        return [
+        responses = [
             self._to_viewer_response(
                 item,
                 is_admin=is_admin,
@@ -202,6 +202,28 @@ class QueueService:
             )
             for item in items
         ]
+        self._attach_processing_line(db, responses)
+        return responses
+
+    @staticmethod
+    def _attach_processing_line(db: Session, responses: List[QueueItemResponse]) -> None:
+        """Tasks run one by one in submission order, so a song's place in line is its rank among unfinished tasks."""
+        waiting = [response for response in responses if response.task_id is not None]
+        if not waiting:
+            return
+        running = {"downloading", "processing"}
+        unfinished_ids = [
+            task_id
+            for task_id, _ in sorted(
+                db.query(ProcessingTask.id, ProcessingTask.status)
+                .filter(ProcessingTask.status.in_(["pending", *running]))
+                .all(),
+                key=lambda row: (row[1] not in running, row[0]),
+            )
+        ]
+        rank = {task_id: index for index, task_id in enumerate(unfinished_ids)}
+        for response in waiting:
+            response.processing_ahead = rank.get(response.task_id)
 
     def get_current_item(self, db: Session) -> Optional[QueueItemResponse]:
         """

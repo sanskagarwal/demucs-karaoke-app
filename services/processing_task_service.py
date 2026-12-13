@@ -410,6 +410,47 @@ class ProcessingTaskService:
         )
         return [self.to_response(task) for task in tasks]
 
+    def processing_line(self, db: Session, *, failed_limit: int = 10) -> dict[str, list[dict[str, Any]]]:
+        """Unfinished tasks in run order (running first, then waiting by id) plus recent failures."""
+        running_statuses = {
+            ProcessingTaskStatus.DOWNLOADING.value,
+            ProcessingTaskStatus.PROCESSING.value,
+        }
+        unfinished = sorted(
+            db.query(ProcessingTask).filter(ProcessingTask.status.in_(self.ACTIVE_STATUSES)).all(),
+            key=lambda task: (task.status not in running_statuses, task.id),
+        )
+        failed = (
+            db.query(ProcessingTask)
+            .filter(ProcessingTask.status == ProcessingTaskStatus.FAILED.value)
+            .order_by(ProcessingTask.updated_at.desc(), ProcessingTask.id.desc())
+            .limit(failed_limit)
+            .all()
+        )
+        active_entries = []
+        for ahead, task in enumerate(unfinished):
+            entry = self._line_entry(db, task)
+            entry["ahead"] = ahead
+            active_entries.append(entry)
+        return {
+            "active": active_entries,
+            "failed": [self._line_entry(db, task) for task in failed],
+        }
+
+    def _line_entry(self, db: Session, task: ProcessingTask) -> dict[str, Any]:
+        queue_item = (
+            db.get(QueueItem, task.target_queue_item_id)
+            if task.target_queue_item_id is not None
+            else None
+        )
+        media_id = task.target_media_item_id or (queue_item.media_id if queue_item else None)
+        media = db.get(MediaItem, media_id) if media_id is not None else None
+        entry = self.to_response(task).model_dump(mode="json")
+        entry["title"] = media.title if media else None
+        entry["artist"] = media.artist if media else None
+        entry["requester_name"] = queue_item.requester_name if queue_item else None
+        return entry
+
     def get_task(self, db: Session, task_id: int) -> ProcessingTask | None:
         """Fetch one task row."""
         return db.query(ProcessingTask).filter(ProcessingTask.id == task_id).first()

@@ -69,6 +69,15 @@ async def stream_task_summaries(_admin=Depends(require_admin_user)):
     return StreamingResponse(event_generator(), media_type="text/event-stream")
 
 
+@router.get("/line")
+def get_processing_line(
+    db: Session = Depends(get_db),
+    _admin=Depends(require_admin_user),
+):
+    """Unfinished tasks in the order they will run, plus recent failures (admin only)."""
+    return processing_task_service.processing_line(db)
+
+
 @router.get("/{task_id}", response_model=ProcessingTaskResponse)
 def get_task(
     task_id: int,

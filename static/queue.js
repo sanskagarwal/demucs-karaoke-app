@@ -171,6 +171,7 @@ let queueAsEnabled = false;
 let queueAsModalResolver = null;
 let queueConfigSelectedQueueAsGuestId = null;
 let currentQueueState = [];
+let queueStateLoaded = false;
 let selectedQueueItemId = null;
 let refreshInterval = null;
 let queueRecoveryTimeout = null;
@@ -748,22 +749,32 @@ document.getElementById('queue-config-karaoke-search-btn')?.addEventListener('cl
 });
 
 searchResults.addEventListener('click', async (event) => {
+    const optionsButton = event.target.closest('.add-options-btn');
+    if (optionsButton) {
+        const resultElement = optionsButton.closest('[data-result-source]');
+        const addButton = resultElement?.querySelector('.add-to-queue-btn');
+        if (resultElement && addButton && !addButton.disabled) {
+            openQueueConfigModal(resultElement, addButton);
+        }
+        return;
+    }
+
     const button = event.target.closest('.add-to-queue-btn');
     if (!button || button.disabled) return;
 
     const resultElement = button.closest('[data-result-source]');
     if (!resultElement) return;
 
-    const source = resultElement.dataset.resultSource || 'youtube';
-    if (source === 'local') {
-        await submitQueueItemWithQueueAs(buildQueueSelection(resultElement, button), button, {
+    const selection = buildQueueSelection(resultElement, button);
+    if (selection.source === 'local') {
+        await submitQueueItemWithQueueAs(selection, button, {
             isKaraoke: false,
             lyricsEnabled: false,
         });
         return;
     }
 
-    openQueueConfigModal(resultElement, button);
+    await submitQueueItemWithQueueAs(selection, button, getOneTapOptions(selection));
 });
 
 searchBtn.addEventListener('click', performSearch);
@@ -1219,6 +1230,24 @@ function closeQueueConfigModal() {
     modalConfigInitializing = false;
 }
 
+function renderAddButtons(result) {
+    const addButton = `<button class="add-to-queue-btn inline-flex min-h-10 items-center gap-1 rounded-full bg-primary px-4 text-sm font-black text-on-primary transition-all hover:brightness-110 active:scale-95 shrink-0" type="button"><span class="material-symbols-outlined text-base">add</span>${escapeHtml(t('queue.add'))}</button>`;
+    if (!isAdminUser || result.source === 'local') {
+        return addButton;
+    }
+    const optionsLabel = escapeHtml(t('queue.add_options'));
+    return `<div class="flex shrink-0 items-center gap-1">
+        ${addButton}
+        <button class="add-options-btn inline-flex h-10 w-10 items-center justify-center rounded-full bg-surface-container-highest text-on-surface-variant transition-colors hover:text-primary" type="button" aria-label="${optionsLabel}" title="${optionsLabel}"><span class="material-symbols-outlined text-lg">more_horiz</span></button>
+    </div>`;
+}
+
+function getOneTapOptions(selection) {
+    const hints = getTitleHints(selection?.title || '');
+    const isKaraoke = Boolean(demucsHealth.healthy && !hints.karaokeLike);
+    return { isKaraoke, lyricsEnabled: false, autoLyrics: isKaraoke && !hints.lyricsLike };
+}
+
 function displaySearchResults(results) {
     if (results.length === 0) {
         searchResults.innerHTML = `
@@ -1272,7 +1301,7 @@ function displaySearchResults(results) {
                                 </div>
                             </div>
                         </div>
-                        <button class="add-to-queue-btn bg-primary text-on-primary px-3 py-1.5 rounded-full text-xs font-bold hover:brightness-110 active:scale-95 transition-all shrink-0" type="button">Add</button>
+                        ${renderAddButtons(result)}
                     </div>
                 </div>
             `;
@@ -1298,7 +1327,7 @@ function displaySearchResults(results) {
                         <p class="text-xs text-on-surface-variant truncate">${channel}</p>
                         ${result.duration ? `<p class="text-xs text-on-surface-variant/60">${escapeHtml(result.duration)}</p>` : ''}
                     </div>
-                    <button class="add-to-queue-btn bg-primary text-on-primary px-4 py-2 rounded-full text-sm font-bold hover:brightness-110 active:scale-95 transition-all shrink-0" type="button">Add</button>
+                    ${renderAddButtons(result)}
                 </div>
             </div>
         `;
@@ -1429,6 +1458,7 @@ async function submitQueueItem(selection, buttonElement, options = {}) {
         return;
     }
 
+    const originalButtonHtml = button.innerHTML;
     button.disabled = true;
     button.innerHTML = '<span class="material-symbols-outlined text-sm animate-spin">sync</span>';
 
@@ -1457,6 +1487,12 @@ async function submitQueueItem(selection, buttonElement, options = {}) {
             payload.youtube_id = videoId;
         } else {
             throw new Error('Missing media source identifier');
+        }
+        if (options.autoLyrics && isKaraoke && !payload.lyrics_text) {
+            payload.auto_lyrics = true;
+            if (selection?.durationSeconds) {
+                payload.duration_seconds = selection.durationSeconds;
+            }
         }
         if (queueAsName) {
             payload.queue_as_name = queueAsName;
@@ -1492,6 +1528,7 @@ async function submitQueueItem(selection, buttonElement, options = {}) {
         button.innerHTML = '<span class="material-symbols-outlined text-sm">check</span>';
         button.classList.remove('bg-primary', 'text-on-primary');
         button.classList.add('bg-secondary', 'text-white');
+        showQueueToast(t('queue.added_toast', { title: item.title || title }));
 
         setTimeout(() => {
             // Clear search results after successful add
@@ -1510,7 +1547,7 @@ async function submitQueueItem(selection, buttonElement, options = {}) {
         
         // Reset button after 2 seconds
         setTimeout(() => {
-            button.innerHTML = QUEUE_CONFIRM_DEFAULT_HTML;
+            button.innerHTML = originalButtonHtml;
             button.disabled = false;
             button.classList.remove('bg-error', 'text-white');
             button.classList.add('bg-primary', 'text-on-primary');
@@ -1733,9 +1770,8 @@ function renderQueueStageItem(item, movableIndexById, movableCount) {
             <button id="queue-move-up-${item.id}" class="queue-move-button" onclick="moveSong('${item.id}', 'up')" ${movableIndex === 0 ? 'disabled' : ''} title="${escapeHtml(t('queue.move_up'))}" aria-label="${escapeHtml(t('queue.move_up'))}"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_up</span></button>
             <button id="queue-move-down-${item.id}" class="queue-move-button" onclick="moveSong('${item.id}', 'down')" ${movableIndex === movableCount - 1 ? 'disabled' : ''} title="${escapeHtml(t('queue.move_down'))}" aria-label="${escapeHtml(t('queue.move_down'))}"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_down</span></button>
         </div>` : '';
-    const status = getStatusInfo(item.status);
-    const statusHtml = isProcessing ? renderQueueProgressBlock(item) : !isPlaying ? `
-        <span class="queue-status-chip ${item.status === 'failed' ? 'queue-status-failed' : item.status === 'ready' ? 'queue-status-ready' : 'queue-status-waiting'}">${status.icon}${escapeHtml(status.label)}</span>` : '';
+    const statusHtml = isProcessing ? renderQueueProgressBlock(item) : !isPlaying ? renderQueueStatusChip(item) : '';
+    const isMine = isMyQueueItem(item);
     const retryActionHtml = item.can_retry_task ? `
         <button type="button" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-60" onclick="retryTask('${item.task_id}', this)" title="${escapeHtml(t('common.retry'))}" aria-label="${escapeHtml(t('common.retry'))}"><span class="material-symbols-outlined text-[16px]">refresh</span><span>${escapeHtml(t('common.retry'))}</span></button>` : '';
     const removeActionHtml = item.can_remove ? `
@@ -1755,7 +1791,7 @@ function renderQueueStageItem(item, movableIndexById, movableCount) {
     const lyricsLinkHtml = isPlaying ? `
                 <a href="${escapeHtml(appUrl('/queue/lyrics'))}" class="mt-2 inline-flex min-h-10 items-center gap-1 rounded-full bg-primary/15 px-3 text-xs font-bold text-primary transition-all active:scale-95"><span class="material-symbols-outlined text-base">lyrics</span>${escapeHtml(t('queue.lyrics_on_phone'))}</a>` : '';
     return `
-        <article class="queue-item queue-stage-item ${isPlaying ? 'queue-stage-item-playing' : ''} ${isSelected ? 'border-primary/40' : ''} ${canSelect || canOpenTaskDetails || canOpenMediaDetails ? 'cursor-pointer hover:border-primary/30' : ''}" data-id="${item.id}" data-media-id="${item.media_id ?? ''}" data-task-id="${item.task_id ?? ''}" data-status="${item.status}" data-processing-progress="${item.processing_progress ?? ''}" data-processing-label="${escapeHtml(item.processing_label || '')}">
+        <article class="queue-item queue-stage-item ${isPlaying ? 'queue-stage-item-playing' : ''} ${isMine ? 'is-mine' : ''} ${isSelected ? 'border-primary/40' : ''} ${canSelect || canOpenTaskDetails || canOpenMediaDetails ? 'cursor-pointer hover:border-primary/30' : ''}" data-id="${item.id}" data-media-id="${item.media_id ?? ''}" data-task-id="${item.task_id ?? ''}" data-status="${item.status}" data-processing-progress="${item.processing_progress ?? ''}" data-processing-label="${escapeHtml(item.processing_label || '')}">
             ${moveControls}
             <div class="queue-cover ${isPlaying ? 'queue-cover-playing' : ''}"><img src="${thumbnail}" alt="${escapeHtml(item.title)}" class="h-full w-full object-cover" onerror="this.parentElement.innerHTML='<span class=\\'material-symbols-outlined text-2xl text-on-surface-variant\\'>music_note</span>'"></div>
             <div class="min-w-0 flex-1">
@@ -1765,7 +1801,7 @@ function renderQueueStageItem(item, movableIndexById, movableCount) {
                     ${isPlaying ? `<span class="queue-status-chip queue-status-playing">${escapeHtml(t('queue.playing'))}</span>` : ''}
                 </div>
                 ${item.artist ? `<p class="mt-0.5 truncate text-sm text-on-surface-variant">${escapeHtml(item.artist)}</p>` : ''}
-                ${item.requested_by_name ? `<p class="mt-1 truncate text-[11px] font-medium text-on-surface-variant">${escapeHtml(t('queue.requested_by', { name: item.requested_by_name }))}</p>` : ''}
+                ${isMine ? `<p class="mt-1"><span class="queue-mine-chip">${escapeHtml(t('queue.you'))}</span></p>` : item.requested_by_name ? `<p class="mt-1 truncate text-[11px] font-medium text-on-surface-variant">${escapeHtml(t('queue.requested_by', { name: item.requested_by_name }))}</p>` : ''}
                 ${statusHtml}${selectionHtml}${lyricsLinkHtml}
             </div>
             <div class="flex shrink-0 items-center">${actionHtml}</div>
@@ -1825,6 +1861,108 @@ function handleQueueItemCardClick(event) {
     openQueueTaskInMedia(taskId);
 }
 
+function getMySingerName() {
+    return sanitizePresenceValue(getCookieValue('karaoke_singer'), 40)
+        || sanitizePresenceValue(mainElement?.dataset.singerName, 40)
+        || '';
+}
+
+function isMyQueueItem(item) {
+    const myName = getMySingerName();
+    return Boolean(myName && item?.requested_by_name && item.requested_by_name === myName);
+}
+
+function renderQueueStatusChip(item) {
+    const status = getStatusInfo(item.status);
+    if (item.status === 'failed') {
+        return `<span class="queue-status-chip queue-status-failed">${status.icon}${escapeHtml(t('queue.status_failed_plain'))}</span>`;
+    }
+    if (item.status === 'ready') {
+        return `<span class="queue-status-chip queue-status-ready">${status.icon}${escapeHtml(t('queue.status_ready_plain'))}</span>`;
+    }
+    const ahead = Number(item.processing_ahead);
+    if (item.status === 'pending' && Number.isFinite(ahead)) {
+        const label = ahead > 0 ? t('queue.waiting_ahead', { count: ahead }) : t('queue.getting_ready');
+        return `<span class="queue-status-chip queue-status-waiting"><span class="material-symbols-outlined text-[13px]">${ahead > 0 ? 'hourglass_top' : 'auto_fix_high'}</span>${escapeHtml(label)}</span>`;
+    }
+    return `<span class="queue-status-chip queue-status-waiting">${escapeHtml(status.label)}</span>`;
+}
+
+function updateMyTurnBanner(queue) {
+    const banner = document.getElementById('queue-my-turn');
+    if (!banner) {
+        return;
+    }
+    const playing = queue.find((item) => item.status === 'playing');
+    const upcoming = queue.filter((item) => !['playing', 'failed', 'completed'].includes(item.status));
+    const myIndex = upcoming.findIndex(isMyQueueItem);
+    let state = 'none';
+    let text = t('queue.turn_none');
+    if (playing && isMyQueueItem(playing)) {
+        state = 'singing';
+        text = t('queue.turn_singing');
+    } else if (myIndex === 0) {
+        state = 'next';
+        text = t('queue.turn_next');
+    } else if (myIndex > 0) {
+        state = 'in_n';
+        text = t('queue.turn_in_n', { count: myIndex + 1 });
+    }
+    banner.dataset.turnState = state;
+    banner.textContent = text;
+    banner.classList.toggle('text-primary', state === 'singing' || state === 'next');
+    banner.classList.toggle('text-on-surface-variant', state === 'none' || state === 'in_n');
+}
+
+function updateRemoteNowPlaying(queue) {
+    const playing = queue.find((item) => item.status === 'playing');
+    const titleEl = document.getElementById('remote-now-title');
+    const singerEl = document.getElementById('remote-now-singer');
+    const lyricsLink = document.getElementById('remote-lyrics-link');
+    if (titleEl) {
+        titleEl.textContent = playing ? playing.title : t('queue.nothing_playing');
+    }
+    if (singerEl) {
+        singerEl.textContent = playing
+            ? (isMyQueueItem(playing)
+                ? t('queue.turn_singing')
+                : playing.requested_by_name
+                    ? t('queue.requested_by', { name: playing.requested_by_name })
+                    : (playing.artist || ''))
+            : '';
+    }
+    lyricsLink?.classList.toggle('hidden', !playing);
+}
+
+function setQueueTab(tab) {
+    const nextTab = tab === 'remote' ? 'remote' : 'queue';
+    if (mainElement && mainElement.dataset.activeTab !== nextTab) {
+        mainElement.dataset.activeTab = nextTab;
+        window.scrollTo(0, 0);
+    }
+    document.querySelectorAll('#app-tab-bar [data-tab-link]').forEach((link) => {
+        if (['queue', 'remote'].includes(link.dataset.tabLink)) {
+            link.classList.toggle('is-active', link.dataset.tabLink === nextTab);
+        }
+    });
+}
+
+function syncQueueTabFromHash() {
+    setQueueTab(window.location.hash.replace('#', ''));
+}
+
+window.addEventListener('hashchange', syncQueueTabFromHash);
+syncQueueTabFromHash();
+
+window.addEventListener('karaoke:singer-name-changed', () => {
+    if (!queueStateLoaded) {
+        return;
+    }
+    updateQueueDisplay(currentQueueState);
+    updateMyTurnBanner(currentQueueState);
+    updateRemoteNowPlaying(currentQueueState);
+});
+
 function getStatusInfo(status) {
     switch(status) {
         case 'playing':
@@ -1879,6 +2017,9 @@ function escapeHtml(text) {
 }
 
 function getQueueProgressLabel(item) {
+    if (!isAdminUser) {
+        return t('queue.getting_ready');
+    }
     const label = item?.processing_label_key
         ? t(item.processing_label_key, item.processing_label_args || {})
         : (item?.processing_label || item?.processing_stage || t('queue.processing_ai'));
@@ -1940,12 +2081,15 @@ function applyQueueState(queue, { render = true } = {}) {
         ? sortQueueItems(queue.map(normalizeQueueItem).filter(Boolean))
         : [];
     currentQueueState = normalized;
+    queueStateLoaded = true;
     syncStageControlAvailability(currentQueueState);
     syncStageVocalsAvailability(currentQueueState);
     syncStageLyricsAvailability(currentQueueState);
     if (render) {
         updateQueueDisplay(currentQueueState);
     }
+    updateMyTurnBanner(currentQueueState);
+    updateRemoteNowPlaying(currentQueueState);
 }
 
 function updateQueueState(mutator, options = {}) {
@@ -1959,16 +2103,40 @@ function upsertQueueItemState(item) {
     if (!normalized) {
         return false;
     }
+    let needsLineRefresh = false;
     updateQueueState((queue) => {
         const index = queue.findIndex((entry) => entry.id === normalized.id);
         if (index >= 0) {
-            queue[index] = { ...queue[index], ...normalized };
+            const previous = queue[index];
+            const merged = { ...previous, ...normalized };
+            if (normalized.processing_ahead == null && previous.processing_ahead != null && merged.status === previous.status) {
+                merged.processing_ahead = previous.processing_ahead;
+            }
+            needsLineRefresh = merged.status !== previous.status;
+            queue[index] = merged;
         } else {
             queue.push(normalized);
+            needsLineRefresh = true;
         }
         return queue;
     });
+    if (needsLineRefresh) {
+        scheduleProcessingLineRefresh();
+    }
     return true;
+}
+
+let processingLineRefreshTimer = null;
+
+// Websocket payloads don't carry each song's place in the processing line, so re-fetch it.
+function scheduleProcessingLineRefresh() {
+    if (processingLineRefreshTimer) {
+        clearTimeout(processingLineRefreshTimer);
+    }
+    processingLineRefreshTimer = setTimeout(() => {
+        processingLineRefreshTimer = null;
+        refreshQueue(true);
+    }, 800);
 }
 
 function patchQueueItemProgressState(item) {
@@ -3467,7 +3635,9 @@ window.addEventListener('queue_item_progress', (event) => {
 window.addEventListener('queue_item_removed', (event) => {
     if (!removeQueueItemState(event.detail?.id)) {
         refreshQueue(true);
+        return;
     }
+    scheduleProcessingLineRefresh();
 });
 
 window.addEventListener('queue_cleared', () => {
@@ -3483,7 +3653,7 @@ window.addEventListener('queue_item_failed', (event) => {
     
     // Show error notification
     const notification = document.createElement('div');
-    notification.className = 'fixed bottom-4 right-4 bg-error/90 text-on-error px-4 py-3 rounded-lg shadow-lg max-w-md z-50 animate-slide-in';
+    notification.className = 'fixed bottom-36 right-4 bg-error/90 text-on-error px-4 py-3 rounded-lg shadow-lg max-w-md z-50 animate-slide-in';
     notification.innerHTML = `
         <div class="flex items-start gap-3">
             <span class="material-symbols-outlined">error</span>
@@ -3797,113 +3967,6 @@ window.addEventListener('lyrics_updated', (event) => {
     refreshQueue(true);
 });
 refreshPlayHistory();
-
-const partyPrepPanel = document.getElementById('party-prep-panel');
-const partyPrepSongs = document.getElementById('party-prep-songs');
-const partyPrepStartBtn = document.getElementById('party-prep-start');
-const partyPrepCancelBtn = document.getElementById('party-prep-cancel');
-const partyPrepSummary = document.getElementById('party-prep-summary');
-const partyPrepList = document.getElementById('party-prep-list');
-const PARTY_PREP_POLL_MS = 4000;
-const PARTY_PREP_STATUS_STYLES = {
-    pending: 'text-on-surface-variant',
-    searching: 'text-secondary',
-    processing: 'text-secondary',
-    ready: 'text-primary',
-    skipped: 'text-primary',
-    failed: 'text-error',
-    canceled: 'text-on-surface-variant',
-};
-let partyPrepPollTimer = null;
-
-function renderPartyPrep(state) {
-    if (!partyPrepList) {
-        return;
-    }
-    const items = Array.isArray(state?.items) ? state.items : [];
-    const running = Boolean(state?.running);
-    partyPrepStartBtn.disabled = running;
-    partyPrepCancelBtn.classList.toggle('hidden', !running);
-    partyPrepCancelBtn.classList.toggle('inline-flex', running);
-    const finished = items.filter((item) => ['ready', 'skipped'].includes(item.status)).length;
-    partyPrepSummary.classList.toggle('hidden', !items.length);
-    partyPrepSummary.textContent = t('prep.summary', { done: finished, total: items.length });
-    partyPrepList.innerHTML = items.map((item) => {
-        const isActive = ['searching', 'processing'].includes(item.status);
-        const detail = [
-            t(`prep.status_${item.status}`),
-            item.lyrics === 'auto' && item.status !== 'skipped' ? t('prep.lyrics_auto') : null,
-            item.status === 'failed' ? item.detail : null,
-        ].filter(Boolean).map((part) => escapeHtml(part)).join(' • ');
-        return `<article class="flex items-center gap-3 rounded-xl bg-surface-container px-3 py-2">
-            <span class="material-symbols-outlined text-lg ${PARTY_PREP_STATUS_STYLES[item.status] || ''} ${isActive ? 'animate-spin' : ''}">${isActive ? 'progress_activity' : (['ready', 'skipped'].includes(item.status) ? 'check_circle' : item.status === 'failed' ? 'error' : 'schedule')}</span>
-            <div class="min-w-0 flex-1">
-                <p class="truncate text-sm font-bold text-on-surface">${escapeHtml(item.title || item.query)}</p>
-                <p class="truncate text-[11px] ${PARTY_PREP_STATUS_STYLES[item.status] || 'text-on-surface-variant'}">${detail}</p>
-            </div>
-        </article>`;
-    }).join('');
-}
-
-async function refreshPartyPrep() {
-    if (partyPrepPollTimer) {
-        clearTimeout(partyPrepPollTimer);
-        partyPrepPollTimer = null;
-    }
-    try {
-        const response = await fetch(`${API_BASE}/api/party-prep/`);
-        if (!response.ok) {
-            return;
-        }
-        const state = await response.json();
-        renderPartyPrep(state);
-        if (state.running && partyPrepPanel?.open) {
-            partyPrepPollTimer = setTimeout(refreshPartyPrep, PARTY_PREP_POLL_MS);
-        }
-    } catch (error) {
-        logger.warn('Party prep refresh failed:', error);
-    }
-}
-
-async function sendPartyPrep(path, body) {
-    const response = await fetch(`${API_BASE}/api/party-prep/${path}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: body ? JSON.stringify(body) : undefined,
-    });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok) {
-        throw new Error(payload.detail || t('prep.status_failed'));
-    }
-    return payload;
-}
-
-if (partyPrepPanel) {
-    partyPrepPanel.addEventListener('toggle', () => {
-        if (partyPrepPanel.open) {
-            refreshPartyPrep();
-        }
-    });
-    partyPrepStartBtn.addEventListener('click', async () => {
-        partyPrepStartBtn.disabled = true;
-        try {
-            renderPartyPrep(await sendPartyPrep('', { songs: partyPrepSongs.value }));
-            partyPrepSongs.value = '';
-            partyPrepPollTimer = setTimeout(refreshPartyPrep, PARTY_PREP_POLL_MS);
-        } catch (error) {
-            partyPrepStartBtn.disabled = false;
-            showQueueToast(error.message);
-        }
-    });
-    partyPrepCancelBtn.addEventListener('click', async () => {
-        try {
-            renderPartyPrep(await sendPartyPrep('cancel'));
-        } catch (error) {
-            showQueueToast(error.message);
-        }
-    });
-}
-
 
 const REACTION_CLIENT_COOLDOWN_MS = 350;
 let lastReactionSentAt = 0;

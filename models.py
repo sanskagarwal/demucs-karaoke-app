@@ -280,6 +280,9 @@ class QueueItemCreate(BaseModel):
     max_line_length_cjk: Optional[int] = None
     queue_as_name: Optional[str] = None
     queue_as_guest_id: Optional[str] = None
+    # One-tap add: let the server look up lyrics (like the config sheet does).
+    auto_lyrics: bool = False
+    duration_seconds: Optional[int] = Field(default=None, ge=0)
 
     @model_validator(mode="after")
     def validate_source(self):
@@ -419,6 +422,8 @@ class QueueItemResponse(BaseModel):
     processing_mode: Optional[str] = None
     processing_step_index: Optional[int] = None
     processing_step_total: Optional[int] = None
+    # Songs being prepared before this one (0 = this one is being prepared now).
+    processing_ahead: Optional[int] = None
     created_at: datetime
 
 

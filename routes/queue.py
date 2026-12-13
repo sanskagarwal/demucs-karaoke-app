@@ -173,6 +173,47 @@ async def _resolve_target_stage_id(
     return target_stage_id
 
 
+AUTO_LYRICS_LOOKUP_TIMEOUT_SECONDS = 20.0
+
+
+async def _apply_auto_lyrics(item: QueueItemCreate, db: Session) -> QueueItemCreate:
+    """Resolve lyrics server-side for one-tap adds, mirroring the config sheet defaults."""
+    if not (item.auto_lyrics and item.is_karaoke and item.youtube_id and not item.lyrics_text):
+        return item
+    existing = db.query(MediaItem).filter(MediaItem.youtube_id == item.youtube_id).first()
+    if existing is not None and (existing.lyrics_path or existing.lyrics_hidden):
+        return item
+    try:
+        payload, inferred = await asyncio.wait_for(
+            lyrics_service.resolve_lyrics_detailed(
+                title=item.title,
+                youtube_title=item.title,
+                infer=True,
+                channel=item.artist,
+                duration=item.duration_seconds,
+            ),
+            timeout=AUTO_LYRICS_LOOKUP_TIMEOUT_SECONDS,
+        )
+    except Exception:
+        logger.warning("Auto lyrics lookup failed youtube_id=%s", item.youtube_id, exc_info=True)
+        return item
+    updates: dict = {}
+    if inferred.title and inferred.title.strip():
+        updates["title"] = inferred.title.strip()
+        if inferred.artist:
+            updates["artist"] = inferred.artist
+    if payload is not None and payload.lyrics.strip():
+        updates.update(
+            lyrics_text=payload.lyrics,
+            lyrics_format="lrc" if payload.is_synced else "txt",
+            align_lyrics=True,
+            process_lyrics_lines=True,
+        )
+    if not updates:
+        return item
+    return QueueItemCreate.model_validate({**item.model_dump(), **updates})
+
+
 @router.post("/", response_model=QueueItemResponse)
 async def add_to_queue(
     item: QueueItemCreate,
@@ -199,6 +240,7 @@ async def add_to_queue(
             detail="queue_as_guest_id requires an admin session",
         )
 
+    item = await _apply_auto_lyrics(item, db)
     try:
         response = queue_service.add_to_queue(
             db,

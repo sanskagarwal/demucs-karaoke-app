@@ -11,6 +11,8 @@ LOG_DIR="$ROOT/logs"
 APP_PORT="${APP_PORT:-8000}"
 DEMUCS_PORT="${DEMUCS_PORT:-8001}"
 DEMUCS_DEVICE="${DEMUCS_DEVICE:-mps}"
+# 8 GB Mac: one song at a time (download → separate → lyrics) so Demucs and Whisper never overlap.
+export KARAOKE_PROCESSING_MAX_WORKERS="${KARAOKE_PROCESSING_MAX_WORKERS:-1}"
 
 mkdir -p "$RUN_DIR" "$LOG_DIR"
 

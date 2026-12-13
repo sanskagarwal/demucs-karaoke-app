@@ -137,11 +137,13 @@ def test_queue_page_loads(client):
     assert b"Karaoke Queue" in response.content
     assert b'id="queue-singer-name"' in response.content
     assert b'id="singer-name-modal"' in response.content
-    assert 'href="/help/tasks/for-users/"' in response.text
-    assert "New to Karaoke? Read the user guide." in response.text
-    assert 'href="/help/tasks/for-users/#queue-a-song"' in response.text
-    assert 'href="/help/tasks/karaoke-tasks/#control-queue-remotely"' in response.text
-    assert 'href="/help/tasks/stage-and-branding/#modify-lyrics-from-queue-control"' in response.text
+    assert 'data-active-tab="queue"' in response.text
+    assert 'id="queue-my-turn"' in response.text
+    assert 'id="queue-remote" data-tab="remote"' in response.text
+    assert 'id="remote-more"' in response.text
+    assert 'id="app-tab-bar"' in response.text
+    assert 'data-tab-link="remote"' in response.text
+    assert 'data-tab-link="host"' not in response.text
     assert b"queue-config-modal" in response.content
     assert b"Configure Queue" in response.content
     assert b"queue-toast" in response.content
@@ -151,7 +153,6 @@ def test_queue_page_loads(client):
     assert 'href="/help/tasks/create-ai-karaoke/#ttml-lyrics-upgrade"' in response.text
     assert 'id="queue-config-rewrap-options"' in response.text
     assert 'id="queue-config-language-options"' in response.text
-    assert 'class="grid grid-cols-3 gap-2"' in response.text
     assert b"flex-none shrink-0" in response.content
     assert 'id="stage-remote-vocals-toggle-btn"' in response.text
     assert 'id="stage-remote-vocals-volume-slider"' in response.text
@@ -162,10 +163,10 @@ def test_queue_page_loads(client):
     assert 'id="stage-remote-lyrics-preset-select"' in response.text
     assert 'id="stage-remote-seek-forward-btn"' in response.text
     assert 'id="qr-toggle-btn"' not in response.text
-    assert 'id="queue-library-shortcuts"' in response.text
+    assert 'id="queue-library-shortcuts"' not in response.text
     assert 'href="/media"' in response.text
-    assert 'href="/upload"' in response.text
     assert 'href="/queue/lyrics"' in response.text
+    assert 'id="remote-advanced" class="collapsible-panel group rounded-2xl border border-outline-variant/20 bg-surface-container-low p-4 hidden"' in response.text
     assert 'accept=".lrc,.txt,.json,.ttml"' in response.text
     assert response.text.index('id="search-input"') < response.text.index('id="stage-remote-play-pause-btn"')
     assert 'id="queue-as-settings-panel"' not in response.text
@@ -203,7 +204,6 @@ def test_queue_page_admin_shows_queue_as_controls(client):
     assert 'id="queue-as-enabled-toggle"' in response.text
     assert 'id="queue-as-modal"' in response.text
     assert 'id="queue-config-queue-as-panel"' in response.text
-    assert response.text.index('href="/queue/lyrics"') < response.text.index('id="queue-as-settings-panel"')
     assert response.text.index('id="queue-as-settings-panel"') < response.text.index('id="search-results"')
 
 def test_queue_page_renders_simplified_chinese_locale(client):
@@ -232,15 +232,14 @@ def test_queue_page_renders_requester_label(client):
     assert "Requested by Alex" in response.text
 
 
-def test_queue_page_name_help_uses_locale_docs_path(client):
-    """The first-visit name prompt should link to the localized user guide."""
+def test_queue_page_name_prompt_is_localized(client):
+    """The first-visit name prompt should use the visitor's locale."""
     client.cookies.set(LOCALE_COOKIE, "zh-CN")
 
     response = client.get("/queue")
 
     assert response.status_code == 200
-    assert 'href="/help/zh/tasks/for-users/"' in response.text
-    assert "第一次使用 Karaoke？查看用户指南。" in response.text
+    assert "轮到你时，你的名字会显示在电视上。" in response.text
 
 def test_queue_page_hides_left_controls_for_guests(client):
     """Guest queue cards should not render the left-side action column."""
@@ -344,9 +343,8 @@ def test_queue_page_shows_admin_queue_controls(client):
     assert "queue-move-up-" in response.text
     assert "queue-move-down-" in response.text
     assert "skipToSong(" not in response.text
-    assert 'aria-label="Stage"' in response.text
-    assert 'aria-label="Settings"' in response.text
-    assert 'aria-label="Songs"' in response.text
+    assert 'data-tab-link="host"' in response.text
+    assert 'data-tab-link="songs"' in response.text
     assert 'aria-label="Upload"' not in response.text
 
 def test_stage_page_requires_admin(client):
@@ -531,31 +529,110 @@ def test_settings_page_loads_for_admin(client):
     assert b">Save<" in response.content
     assert b">Check Demucs<" in response.content
     assert 'href="/help/configuration/settings/"' in response.text
-    assert 'href="/help/configuration/karaoke-processing/"' in response.text
-    assert 'href="/help/configuration/whisperx-lyrics/"' in response.text
-    assert 'href="/help/configuration/application-paths/"' in response.text
-    assert 'href="/help/configuration/downloads/"' in response.text
-    assert 'href="/help/configuration/stage/"' in response.text
-    assert 'href="/help/configuration/tools/"' in response.text
     assert 'aria-label="Open documentation"' in response.text
-    assert response.text.count('data-settings-section=') == 6
-    assert response.text.count('data-settings-docs-link') == 6
-    assert response.text.count('target="_blank"') == 6
+    assert 'data-settings-docs-link' not in response.text
+    for party_section_id in ("settings-lyrics", "settings-vocals", "settings-stage"):
+        assert f'id="{party_section_id}"' in response.text
+    assert response.text.count('data-settings-section=') == 5
     assert 'data-settings-section="processing"' in response.text
     assert 'data-settings-section="whisperx"' in response.text
     assert 'data-settings-section="paths"' in response.text
     assert 'data-settings-section="downloads"' in response.text
-    assert 'data-settings-section="stage"' in response.text
     assert 'data-settings-section="tools"' in response.text
+    party_html, advanced_html = response.text.split('id="settings-advanced"', 1)
+    assert 'id="lyrics_provider_primary"' in party_html
+    assert 'id="separation_backend"' in party_html
+    assert 'id="stage_qr_url"' in party_html
+    assert 'id="check-demucs-btn"' in party_html
+    assert 'id="demucs_api_url"' in advanced_html
+    assert '</form>' in advanced_html
     assert 'id="ffmpeg_path"' in response.text
     assert 'id="check-proxy-info-btn"' in response.text
     assert 'id="ytdlp_video_codec"' in response.text
     assert 'id="ffmpeg_audio_codec"' in response.text
     assert b"Admin Access" not in response.content
-    assert 'aria-label="Settings"' in response.text
-    assert 'aria-label="Songs"' in response.text
+    assert 'data-tab-link="host"' in response.text
+    assert 'data-tab-link="songs"' in response.text
     assert 'aria-label="Upload"' not in response.text
     assert "shield_person" not in response.text
+
+
+def test_host_page_requires_admin(client):
+    """Host page redirects guests to admin login like other admin-only pages."""
+    response = client.get("/host", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"] == "/login"
+
+
+def test_host_page_renders_sections_for_admin(client):
+    """Host page shows stage links, processing line, party prep and cleanup controls in order."""
+    authenticate_admin_client(client)
+    response = client.get("/host")
+
+    assert response.status_code == 200
+    section_ids = ["host-stage", "host-processing", "party-prep-panel", "host-cleanup"]
+    positions = [response.text.index(f'id="{section_id}"') for section_id in section_ids]
+    assert positions == sorted(positions)
+    for element_id in (
+        "host-open-stage",
+        "host-processing-list",
+        "host-processing-empty",
+        "host-failed-list",
+        "party-prep-songs",
+        "party-prep-start",
+        "party-prep-cancel",
+        "party-prep-list",
+        "host-clear-queue",
+        "host-clear-history",
+    ):
+        assert f'id="{element_id}"' in response.text
+    assert 'href="/stage"' in response.text
+    assert "/static/host.js" in response.text
+
+
+def test_processing_line_requires_admin(client):
+    """Guests cannot read the host processing line."""
+    assert client.get("/api/tasks/line").status_code == 403
+
+
+def test_processing_line_orders_running_then_waiting_and_lists_failures(client):
+    """Running tasks come first, waiting ones follow by id with how many are ahead; failures are separate."""
+    with TestingSessionLocal() as db:
+        media = MediaItem(title="Line Song", artist="Line Artist", media_path="/media/line.mp4", missing=False)
+        db.add(media)
+        db.commit()
+        db.refresh(media)
+
+        def add_task(status):
+            task = ProcessingTask(
+                task_type="media_prepare_youtube",
+                source_kind="youtube",
+                target_media_item_id=media.id,
+                status=status,
+            )
+            db.add(task)
+            db.commit()
+            return task.id
+
+        first_waiting = add_task(ProcessingTaskStatus.PENDING.value)
+        running = add_task(ProcessingTaskStatus.DOWNLOADING.value)
+        second_waiting = add_task(ProcessingTaskStatus.PENDING.value)
+        failed = add_task(ProcessingTaskStatus.FAILED.value)
+        add_task(ProcessingTaskStatus.DONE.value)
+
+    authenticate_admin_client(client)
+    response = client.get("/api/tasks/line")
+
+    assert response.status_code == 200
+    payload = response.json()
+    assert [(task["id"], task["ahead"]) for task in payload["active"]] == [
+        (running, 0),
+        (first_waiting, 1),
+        (second_waiting, 2),
+    ]
+    assert payload["active"][0]["title"] == "Line Song"
+    assert payload["active"][0]["artist"] == "Line Artist"
+    assert [task["id"] for task in payload["failed"]] == [failed]
 
 
 def test_settings_page_uses_localized_docs_path_for_zh(client):
