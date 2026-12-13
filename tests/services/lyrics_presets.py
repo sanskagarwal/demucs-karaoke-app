@@ -32,6 +32,8 @@ def test_lyrics_preset_service_normalizes_settings_payload():
                 "backgroundMediaEnabled": False,
                 "backgroundMediaPath": "/media/brand-loop.mp4",
                 "backgroundMediaOpacityPct": 2,
+                "backdropOpacityPct": 95,
+                "position": "sideways",
             }
         )
 
@@ -55,6 +57,8 @@ def test_lyrics_preset_service_normalizes_settings_payload():
         "backgroundMediaEnabled": False,
         "backgroundMediaPath": "/media/brand-loop.mp4",
         "backgroundMediaOpacityPct": 10,
+        "backdropOpacityPct": 80,
+        "position": "center",
     }
 
 

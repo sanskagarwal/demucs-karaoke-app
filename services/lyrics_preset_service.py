@@ -46,11 +46,14 @@ class LyricsPresetService:
         "backgroundMediaEnabled": True,
         "backgroundMediaPath": "",
         "backgroundMediaOpacityPct": 100,
+        "backdropOpacityPct": 30,
+        "position": "center",
     }
     FONT_PRESETS = {"karaoke_cjk", "readable_cjk", "system_cjk", "serif_cjk", "custom"}
     CUSTOM_FONT_WEIGHTS = {300, 400, 500, 700}
     LINE_BEHAVIORS = {"rolling", "rolling_scroll", "fixed_group"}
     ANIMATIONS = {"slide", "crop", "fade", "none"}
+    POSITIONS = {"center", "bottom"}
     BACKGROUND_MEDIA_EXTENSIONS = {
         ".avi",
         ".avif",
@@ -173,6 +176,8 @@ class LyricsPresetService:
             "backgroundMediaEnabled": raw_settings.get("backgroundMediaEnabled") is not False,
             "backgroundMediaPath": self._normalize_background_media_path(raw_settings.get("backgroundMediaPath")),
             "backgroundMediaOpacityPct": self._round_number(raw_settings.get("backgroundMediaOpacityPct"), 10, 100, self.DEFAULT_SETTINGS["backgroundMediaOpacityPct"]),
+            "backdropOpacityPct": self._round_number(raw_settings.get("backdropOpacityPct"), 0, 80, self.DEFAULT_SETTINGS["backdropOpacityPct"]),
+            "position": raw_settings.get("position") if raw_settings.get("position") in self.POSITIONS else self.DEFAULT_SETTINGS["position"],
         }
 
     def _to_response(self, row: LyricsPreset) -> LyricsPresetResponse:

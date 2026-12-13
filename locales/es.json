@@ -898,5 +898,9 @@
   "stage.play_now": "Reproducir ahora",
   "task.generating_lyrics": "Generando letra",
   "queue.auto_lyrics_hint": "Añádela igualmente y la letra se generará a partir de la voz (unos minutos más), o elige un vídeo karaoke con la letra en pantalla.",
-  "queue.search_karaoke_version": "Buscar versión karaoke"
+  "queue.search_karaoke_version": "Buscar versión karaoke",
+  "stage.lyrics_position": "Posición",
+  "stage.lyrics_position_center": "Centro",
+  "stage.lyrics_position_bottom": "Abajo",
+  "stage.lyrics_backdrop": "Fondo oscuro"
 }

@@ -80,6 +80,8 @@ class StageLyricsController {
     backgroundMediaEnabled: true,
     backgroundMediaPath: "",
     backgroundMediaOpacityPct: 100,
+    backdropOpacityPct: 30,
+    position: "center",
   };
 
   static BACKGROUND_IMAGE_EXTENSIONS = new Set([
@@ -784,6 +786,10 @@ class StageLyricsController {
       backgroundMediaEnabled: settings.backgroundMediaEnabled !== false,
       backgroundMediaPath: this.normalizeBackgroundMediaPath(settings.backgroundMediaPath),
       backgroundMediaOpacityPct: Math.round(this.clampNumber(settings.backgroundMediaOpacityPct, 10, 100, StageLyricsController.DEFAULT_SETTINGS.backgroundMediaOpacityPct)),
+      backdropOpacityPct: Math.round(this.clampNumber(settings.backdropOpacityPct, 0, 80, StageLyricsController.DEFAULT_SETTINGS.backdropOpacityPct)),
+      position: ["center", "bottom"].includes(settings.position)
+        ? settings.position
+        : StageLyricsController.DEFAULT_SETTINGS.position,
     };
   }
 
@@ -886,6 +892,8 @@ class StageLyricsController {
     this.overlay.style.setProperty("--stage-lyrics-active-color", this.settings.activeColor);
     this.overlay.style.setProperty("--stage-lyrics-outline-color", this.settings.outlineColor);
     this.overlay.style.setProperty("--stage-lyrics-outline-width", `${this.settings.outlineWidth}px`);
+    this.overlay.style.setProperty("--stage-lyrics-backdrop-opacity", `${this.settings.backdropOpacityPct / 100}`);
+    this.overlay.classList.toggle("stage-lyrics-overlay--bottom", this.settings.position === "bottom");
     this.overlay.dataset.animation = this.reducedMotion ? "none" : this.settings.animation;
     this.applyBackgroundSettings();
     void this.ensureFontStackLoaded(fontFamily);
@@ -1284,6 +1292,9 @@ class StageLyricsController {
     }
     if (this.inputs.backgroundMediaOpacityPctValue) {
       this.inputs.backgroundMediaOpacityPctValue.textContent = `${this.settings.backgroundMediaOpacityPct}%`;
+    }
+    if (this.inputs.backdropOpacityPctValue) {
+      this.inputs.backdropOpacityPctValue.textContent = `${this.settings.backdropOpacityPct}%`;
     }
   }
 

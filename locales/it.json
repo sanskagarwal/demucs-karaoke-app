@@ -898,5 +898,9 @@
   "stage.play_now": "Riproduci ora",
   "task.generating_lyrics": "Generazione del testo",
   "queue.auto_lyrics_hint": "Aggiungila comunque e il testo verrà generato dalla voce (qualche minuto in più), oppure scegli un video karaoke con il testo a schermo.",
-  "queue.search_karaoke_version": "Cerca versione karaoke"
+  "queue.search_karaoke_version": "Cerca versione karaoke",
+  "stage.lyrics_position": "Posizione",
+  "stage.lyrics_position_center": "Centro",
+  "stage.lyrics_position_bottom": "In basso",
+  "stage.lyrics_backdrop": "Sfondo scuro"
 }

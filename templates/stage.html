@@ -409,6 +409,20 @@
                                         </span>
                                         <input id="stage-lyrics-neighbor-line-opacity-pct" class="stage-lyrics-settings-input" type="range" min="10" max="100" step="1" />
                                     </label>
+                                    <label class="stage-lyrics-settings-field">
+                                        <span class="stage-lyrics-settings-label">{{ t('stage.lyrics_position') }}</span>
+                                        <select id="stage-lyrics-position" class="stage-lyrics-settings-select">
+                                            <option value="center">{{ t('stage.lyrics_position_center') }}</option>
+                                            <option value="bottom">{{ t('stage.lyrics_position_bottom') }}</option>
+                                        </select>
+                                    </label>
+                                    <label class="stage-lyrics-settings-field">
+                                        <span class="stage-lyrics-settings-label">
+                                            {{ t('stage.lyrics_backdrop') }}
+                                            <span id="stage-lyrics-backdrop-opacity-pct-value"></span>
+                                        </span>
+                                        <input id="stage-lyrics-backdrop-opacity-pct" class="stage-lyrics-settings-input" type="range" min="0" max="80" step="1" />
+                                    </label>
                                 </div>
                                 </section>
                                 <section class="stage-lyrics-settings-section" aria-labelledby="stage-lyrics-motion-heading">

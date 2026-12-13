@@ -898,5 +898,9 @@
   "stage.play_now": "立即播放",
   "task.generating_lyrics": "正在生成歌詞",
   "queue.auto_lyrics_hint": "仍可直接加入，系統會根據人聲產生歌詞（需額外幾分鐘），或選擇帶螢幕歌詞的卡拉OK影片。",
-  "queue.search_karaoke_version": "搜尋卡拉OK版本"
+  "queue.search_karaoke_version": "搜尋卡拉OK版本",
+  "stage.lyrics_position": "位置",
+  "stage.lyrics_position_center": "置中",
+  "stage.lyrics_position_bottom": "底部",
+  "stage.lyrics_backdrop": "背景遮罩"
 }

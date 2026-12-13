@@ -839,6 +839,35 @@
         --stage-lyrics-line-gap: clamp(0.2rem, 0.8cqw, 2rem);
     }
 
+    .stage-lyrics-overlay::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: calc(clamp(0.75rem, 3cqw, 3rem) * -1);
+        bottom: calc(clamp(0.75rem, 3cqw, 3rem) * -1);
+        z-index: -1;
+        opacity: 0;
+        background: linear-gradient(
+            to bottom,
+            transparent,
+            rgba(0, 0, 0, var(--stage-lyrics-backdrop-opacity, 0.3)) 22%,
+            rgba(0, 0, 0, var(--stage-lyrics-backdrop-opacity, 0.3)) 78%,
+            transparent
+        );
+        transition: opacity 240ms ease;
+    }
+
+    .stage-lyrics-overlay:not(.stage-lyrics-overlay--cdg):has(.stage-lyric-line:not(.stage-lyric-line--ghost))::before {
+        opacity: 1;
+    }
+
+    .stage-lyrics-overlay--bottom:not(.stage-lyrics-overlay--cdg) {
+        top: auto;
+        bottom: clamp(1.5rem, 7cqh, 6rem);
+        transform: none;
+    }
+
     .stage-lyrics-overlay--cdg {
         top: 0;
         bottom: 0;

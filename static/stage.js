@@ -130,6 +130,9 @@ const stageLyrics = new window.StageLyricsController({
         backgroundMediaPath: document.getElementById("stage-lyrics-background-media"),
         backgroundMediaOpacityPct: document.getElementById("stage-lyrics-background-opacity-pct"),
         backgroundMediaOpacityPctValue: document.getElementById("stage-lyrics-background-opacity-pct-value"),
+        position: document.getElementById("stage-lyrics-position"),
+        backdropOpacityPct: document.getElementById("stage-lyrics-backdrop-opacity-pct"),
+        backdropOpacityPctValue: document.getElementById("stage-lyrics-backdrop-opacity-pct-value"),
     },
     customFontFields: Array.from(document.querySelectorAll(".stage-lyrics-custom-font-field")),
 });

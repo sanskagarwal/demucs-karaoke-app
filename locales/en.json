@@ -898,5 +898,9 @@
   "stage.play_now": "Play now",
   "task.generating_lyrics": "Generating lyrics",
   "queue.auto_lyrics_hint": "Add it anyway and lyrics will be generated from the vocals (a few extra minutes), or pick a karaoke video with lyrics on screen.",
-  "queue.search_karaoke_version": "Search karaoke version"
+  "queue.search_karaoke_version": "Search karaoke version",
+  "stage.lyrics_position": "Position",
+  "stage.lyrics_position_center": "Center",
+  "stage.lyrics_position_bottom": "Bottom",
+  "stage.lyrics_backdrop": "Backdrop"
 }
