@@ -15,6 +15,7 @@ from models import (
     PlayHistoryResponse,
     QueueItem,
     QueueItemCreate,
+    QueueItemLyricsHiddenRequest,
     QueueItemMoveRequest,
     QueueItemResponse,
     QueueStatus,
@@ -367,6 +368,48 @@ async def skip_to_item(
 
     await manager.broadcast_current_item_changed(item_id, previous_id)
 
+    return queue_service._to_response(item)
+
+
+def _queue_item_media_or_404(db: Session, item_id: int) -> MediaItem:
+    item = db.query(QueueItem).filter(QueueItem.id == item_id).first()
+    media_item = (
+        db.query(MediaItem).filter(MediaItem.id == item.media_id).first() if item is not None else None
+    )
+    if media_item is None:
+        raise HTTPException(status_code=404, detail="Queue item not found")
+    return media_item
+
+
+@router.post("/{item_id}/lyrics/redo")
+def redo_item_lyrics(
+    item_id: int,
+    db: Session = Depends(get_db),
+    _editor=Depends(require_queue_editor),
+):
+    """Re-transcribe a song's lyrics from its separated vocals in the background."""
+    media_item = _queue_item_media_or_404(db, item_id)
+    vocals_file = queue_service._media_url_to_file(media_item.vocals_path)
+    if vocals_file is None or not vocals_file.exists():
+        raise HTTPException(status_code=409, detail="Song has no separated vocals to transcribe")
+    task = processing_task_service.get_or_create_media_redo_lyrics_task(db, media_item.id)
+    task_execution_coordinator.start(task.id)
+    return {"status": "processing", "media_id": media_item.id, "task_id": task.id}
+
+
+@router.post("/{item_id}/lyrics/hidden", response_model=QueueItemResponse)
+async def set_item_lyrics_hidden(
+    item_id: int,
+    payload: QueueItemLyricsHiddenRequest,
+    db: Session = Depends(get_db),
+    _editor=Depends(require_queue_editor),
+):
+    """Hide or show lyrics for a song every time it plays (the lyrics file is kept)."""
+    media_item = _queue_item_media_or_404(db, item_id)
+    media_item.lyrics_hidden = payload.hidden
+    db.commit()
+    await manager.broadcast_lyrics_updated(media_item.id, updated=False, hidden=payload.hidden)
+    item = db.query(QueueItem).filter(QueueItem.id == item_id).first()
     return queue_service._to_response(item)
 
 

@@ -267,6 +267,10 @@ def _ensure_media_items_columns(bind_engine=None):
         statements.append(
             "ALTER TABLE media_items ADD COLUMN lyrics_auto BOOLEAN NOT NULL DEFAULT 0"
         )
+    if "lyrics_hidden" not in columns:
+        statements.append(
+            "ALTER TABLE media_items ADD COLUMN lyrics_hidden BOOLEAN NOT NULL DEFAULT 0"
+        )
     if not statements:
         return
 

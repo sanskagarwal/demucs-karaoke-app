@@ -935,5 +935,18 @@
   "queue.send_reaction": "Invia reazione",
   "queue.clear_history": "Cancella",
   "queue.confirm_clear_history": "Cancellare l'elenco dei brani riprodotti di recente per tutti?",
-  "queue.clear_history_failed": "Impossibile cancellare i brani riprodotti di recente."
+  "queue.clear_history_failed": "Impossibile cancellare i brani riprodotti di recente.",
+  "queue.lyrics_wrong": "Testo sbagliato?",
+  "queue.lyrics_redo": "Rifai",
+  "queue.lyrics_redo_hint": "Ritrascrivi il testo dalla voce (circa un minuto)",
+  "queue.lyrics_hide": "Nascondi",
+  "queue.lyrics_show": "Mostra",
+  "queue.confirm_lyrics_redo": "Rifare il testo dalla voce? Circa un minuto; il testo attuale resta fino ad allora.",
+  "queue.lyrics_redoing": "Rifacendo il testo…",
+  "queue.lyrics_redo_done": "Testo aggiornato",
+  "queue.lyrics_redo_none": "Nessun nuovo testo; mantenuto il precedente",
+  "queue.lyrics_redo_failed": "Impossibile rifare",
+  "queue.lyrics_hide_failed": "Impossibile modificare il testo",
+  "task.lyrics_updated": "Testo aggiornato",
+  "task.lyrics_not_found": "Nessun nuovo testo trovato"
 }

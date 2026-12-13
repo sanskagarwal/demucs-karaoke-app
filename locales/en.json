@@ -935,5 +935,18 @@
   "queue.send_reaction": "Send reaction",
   "queue.clear_history": "Clear",
   "queue.confirm_clear_history": "Clear the recently played list for everyone?",
-  "queue.clear_history_failed": "Could not clear recently played."
+  "queue.clear_history_failed": "Could not clear recently played.",
+  "queue.lyrics_wrong": "Lyrics wrong?",
+  "queue.lyrics_redo": "Redo",
+  "queue.lyrics_redo_hint": "Re-transcribe lyrics from the singer's voice (about a minute)",
+  "queue.lyrics_hide": "Hide",
+  "queue.lyrics_show": "Show",
+  "queue.confirm_lyrics_redo": "Redo this song's lyrics from the vocals? It takes about a minute; current lyrics stay until it finishes.",
+  "queue.lyrics_redoing": "Redoing lyrics…",
+  "queue.lyrics_redo_done": "Lyrics updated",
+  "queue.lyrics_redo_none": "Couldn't hear new lyrics; kept the old ones",
+  "queue.lyrics_redo_failed": "Couldn't start redo",
+  "queue.lyrics_hide_failed": "Couldn't change lyrics",
+  "task.lyrics_updated": "Lyrics updated",
+  "task.lyrics_not_found": "No new lyrics found"
 }

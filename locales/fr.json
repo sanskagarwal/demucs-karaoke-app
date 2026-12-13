@@ -935,5 +935,18 @@
   "queue.send_reaction": "Envoyer une réaction",
   "queue.clear_history": "Effacer",
   "queue.confirm_clear_history": "Effacer la liste des titres récemment joués pour tout le monde ?",
-  "queue.clear_history_failed": "Impossible d'effacer les titres récemment joués."
+  "queue.clear_history_failed": "Impossible d'effacer les titres récemment joués.",
+  "queue.lyrics_wrong": "Paroles fausses ?",
+  "queue.lyrics_redo": "Refaire",
+  "queue.lyrics_redo_hint": "Retranscrire les paroles depuis la voix (environ une minute)",
+  "queue.lyrics_hide": "Masquer",
+  "queue.lyrics_show": "Afficher",
+  "queue.confirm_lyrics_redo": "Refaire les paroles depuis la voix ? Environ une minute ; les paroles actuelles restent jusque-là.",
+  "queue.lyrics_redoing": "Paroles en cours…",
+  "queue.lyrics_redo_done": "Paroles mises à jour",
+  "queue.lyrics_redo_none": "Aucune nouvelle parole ; anciennes conservées",
+  "queue.lyrics_redo_failed": "Impossible de refaire",
+  "queue.lyrics_hide_failed": "Impossible de modifier les paroles",
+  "task.lyrics_updated": "Paroles mises à jour",
+  "task.lyrics_not_found": "Aucune nouvelle parole trouvée"
 }

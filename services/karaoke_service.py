@@ -94,6 +94,11 @@ class KaraokeService:
                 if media_item is None:
                     raise RuntimeError(f"Media item not found for task {task.id}")
                 await self._process_media_lyrics_align_task(db, task, media_item, cancel_event=cancel_event)
+            elif task.task_type == "media_redo_lyrics":
+                media_item = db.query(MediaItem).filter(MediaItem.id == task.target_media_item_id).first()
+                if media_item is None:
+                    raise RuntimeError(f"Media item not found for task {task.id}")
+                await self._process_media_redo_lyrics_task(db, task, media_item, cancel_event=cancel_event)
             elif task.task_type in {"media_vocal_sync_prepare_youtube", "media_vocal_sync_prepare_upload"}:
                 media_item = db.query(MediaItem).filter(MediaItem.id == task.target_media_item_id).first()
                 if media_item is None:
@@ -525,7 +530,7 @@ class KaraokeService:
     @staticmethod
     def _media_needs_auto_lyrics(media_item: MediaItem) -> bool:
         """True when a karaoke song has no lyrics, or only an empty aligned sidecar."""
-        if not settings.lyrics_auto_transcribe:
+        if not settings.lyrics_auto_transcribe or media_item.lyrics_hidden:
             return False
         lyrics_path = KaraokeService._existing_local_file(media_item.lyrics_path)
         if lyrics_path is None:
@@ -559,10 +564,14 @@ class KaraokeService:
         *,
         vocals_path: Path,
         cancel_event: threading.Event | None = None,
-    ) -> None:
-        """Fill in lyrics for songs no provider had. Failures leave the song playable without lyrics."""
-        if not self._media_needs_auto_lyrics(media_item):
-            return
+        force: bool = False,
+    ) -> bool:
+        """Fill in lyrics for songs no provider had. Failures leave the song playable (and any old lyrics intact).
+
+        ``force`` re-transcribes even when lyrics exist; returns True when new lyrics were saved.
+        """
+        if not force and not self._media_needs_auto_lyrics(media_item):
+            return False
         await self._raise_if_canceled(cancel_event, task.id)
         await processing_task_service.set_stage(
             db,
@@ -579,7 +588,7 @@ class KaraokeService:
             lyrics_text = self._auto_lyrics_lrc(list(result.get("segments") or []))
             if not lyrics_text:
                 logger.info("Auto lyrics found no singing media_id=%s", media_item.id)
-                return
+                return False
             logger.info(
                 "Auto lyrics transcribed media_id=%s language=%s lines=%s",
                 media_item.id,
@@ -598,8 +607,51 @@ class KaraokeService:
             )
             media_item.lyrics_auto = True
             db.commit()
+            return True
+        except asyncio.CancelledError:
+            raise
         except Exception as exc:
             logger.warning("Auto lyrics failed media_id=%s: %s", media_item.id, exc)
+            return False
+
+    async def _process_media_redo_lyrics_task(
+        self,
+        db: Session,
+        task: ProcessingTask,
+        media_item: MediaItem,
+        *,
+        cancel_event: threading.Event | None = None,
+    ):
+        """Re-transcribe lyrics from the separated vocals, keeping the old lyrics if that fails."""
+        from services.websocket_manager import manager
+
+        vocals_path = self._existing_local_file(media_item.vocals_path)
+        if vocals_path is None:
+            raise RuntimeError("Existing vocals sidecar is required to redo lyrics")
+        updated = await self._generate_auto_lyrics(
+            db,
+            task,
+            media_item,
+            vocals_path=vocals_path,
+            cancel_event=cancel_event,
+            force=True,
+        )
+        if updated:
+            media_item.lyrics_hidden = False
+            media_item.lyrics_offset_ms = 0
+            db.commit()
+        await processing_task_service.set_status(
+            db,
+            task.id,
+            status=ProcessingTaskStatus.DONE,
+            stage="ready",
+            progress_label="Lyrics updated" if updated else "No new lyrics found",
+            progress_label_key="task.lyrics_updated" if updated else "task.lyrics_not_found",
+            progress_percent=100,
+        )
+        await manager.run_on_owner_loop(
+            manager.broadcast_lyrics_updated(media_item.id, updated=updated, hidden=bool(media_item.lyrics_hidden))
+        )
 
     async def _prepare_karaoke_inputs(
         self,
@@ -1342,7 +1394,7 @@ class KaraokeService:
         )
 
         preserve_durable_media = (
-            task.task_type in {"media_karaoke", "media_karaoke_align", "media_lyrics_align"}
+            task.task_type in {"media_karaoke", "media_karaoke_align", "media_lyrics_align", "media_redo_lyrics"}
             or task.source_kind == "library_media"
         )
         paths_to_remove = self._cached_task_paths(media_stem)

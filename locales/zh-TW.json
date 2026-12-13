@@ -935,5 +935,18 @@
   "queue.send_reaction": "傳送表情",
   "queue.clear_history": "清除",
   "queue.confirm_clear_history": "為所有人清除最近播放清單？",
-  "queue.clear_history_failed": "無法清除最近播放。"
+  "queue.clear_history_failed": "無法清除最近播放。",
+  "queue.lyrics_wrong": "歌詞不對？",
+  "queue.lyrics_redo": "重新產生",
+  "queue.lyrics_redo_hint": "根據人聲重新辨識歌詞（約一分鐘）",
+  "queue.lyrics_hide": "隱藏",
+  "queue.lyrics_show": "顯示",
+  "queue.confirm_lyrics_redo": "根據人聲重新產生歌詞？約需一分鐘，完成前保留目前歌詞。",
+  "queue.lyrics_redoing": "正在重新產生歌詞…",
+  "queue.lyrics_redo_done": "歌詞已更新",
+  "queue.lyrics_redo_none": "未辨識到新歌詞，保留原歌詞",
+  "queue.lyrics_redo_failed": "無法重新產生",
+  "queue.lyrics_hide_failed": "無法變更歌詞",
+  "task.lyrics_updated": "歌詞已更新",
+  "task.lyrics_not_found": "未找到新歌詞"
 }

@@ -935,5 +935,18 @@
   "queue.send_reaction": "Enviar reacción",
   "queue.clear_history": "Borrar",
   "queue.confirm_clear_history": "¿Borrar la lista de reproducidas recientemente para todos?",
-  "queue.clear_history_failed": "No se pudo borrar la lista de reproducidas."
+  "queue.clear_history_failed": "No se pudo borrar la lista de reproducidas.",
+  "queue.lyrics_wrong": "¿Letra incorrecta?",
+  "queue.lyrics_redo": "Rehacer",
+  "queue.lyrics_redo_hint": "Volver a transcribir la letra desde la voz (aprox. un minuto)",
+  "queue.lyrics_hide": "Ocultar",
+  "queue.lyrics_show": "Mostrar",
+  "queue.confirm_lyrics_redo": "¿Rehacer la letra desde la voz? Tarda aprox. un minuto; la letra actual se mantiene hasta entonces.",
+  "queue.lyrics_redoing": "Rehaciendo letra…",
+  "queue.lyrics_redo_done": "Letra actualizada",
+  "queue.lyrics_redo_none": "No se encontró letra nueva; se mantiene la anterior",
+  "queue.lyrics_redo_failed": "No se pudo rehacer",
+  "queue.lyrics_hide_failed": "No se pudo cambiar la letra",
+  "task.lyrics_updated": "Letra actualizada",
+  "task.lyrics_not_found": "No se encontró letra nueva"
 }

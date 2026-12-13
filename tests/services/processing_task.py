@@ -1394,7 +1394,7 @@ def test_alignment_cancel_cleanup_preserves_durable_media(db_session, tmp_path, 
         assert not (cache_root / root_name / "align-song.partial").exists()
 
 
-def _auto_lyrics_fixture(db_session, tmp_path, monkeypatch, lyrics_json):
+def _auto_lyrics_fixture(db_session, tmp_path, monkeypatch, lyrics_json, *, redo=False, segments=None):
     media_root = tmp_path / "media"
     media_root.mkdir()
     monkeypatch.setattr(settings, "media_path", media_root)
@@ -1426,7 +1426,7 @@ def _auto_lyrics_fixture(db_session, tmp_path, monkeypatch, lyrics_json):
 
     async def fake_transcribe(path, **_kwargs):
         calls["transcribed"] = path
-        return {"language": "hi", "segments": [
+        return {"language": "hi", "segments": segments if segments is not None else [
             {"start": 12.5, "end": 15.0, "text": "तेरे बिना जीना"},
             {"start": 75.25, "end": 78.0, "text": "Oh baby"},
         ]}
@@ -1443,6 +1443,18 @@ def _auto_lyrics_fixture(db_session, tmp_path, monkeypatch, lyrics_json):
     monkeypatch.setattr(service.demucs_client, "health_check", lambda: SimpleNamespace(healthy=True))
     monkeypatch.setattr(service, "_cleanup_remote_demucs_job", lambda *args, **kwargs: None)
     monkeypatch.setattr(processing_task_service, "set_stage", AsyncMock())
+    if redo:
+        from services.websocket_manager import manager
+
+        media.lyrics_hidden = True
+        media.lyrics_offset_ms = 750
+        db_session.commit()
+        monkeypatch.setattr(processing_task_service, "set_status", AsyncMock())
+        calls["broadcast"] = AsyncMock()
+        monkeypatch.setattr(manager, "broadcast_lyrics_updated", calls["broadcast"])
+        asyncio.run(service._process_media_redo_lyrics_task(db_session, task, media))
+        db_session.refresh(media)
+        return media, calls
     asyncio.run(service._generate_auto_lyrics(db_session, task, media, vocals_path=vocals))
     return media_root, calls
 
@@ -1462,3 +1474,24 @@ def test_auto_lyrics_skips_songs_that_already_have_lyrics(db_session, tmp_path, 
     )
 
     assert calls == {}
+
+
+def test_redo_lyrics_replaces_existing_lyrics_and_unhides(db_session, tmp_path, monkeypatch):
+    media, calls = _auto_lyrics_fixture(
+        db_session, tmp_path, monkeypatch, '[{"start": 1, "end": 2, "text": "Wrong song"}]', redo=True
+    )
+
+    assert calls["lyrics_text"].startswith("[00:12.50]Tere bina")
+    assert "Tere bina jina" in (tmp_path / "media" / "auto.json").read_text(encoding="utf-8")
+    assert (media.lyrics_auto, media.lyrics_hidden, media.lyrics_offset_ms) == (True, False, 0)
+    calls["broadcast"].assert_awaited_once_with(media.id, updated=True, hidden=False)
+
+
+def test_redo_lyrics_keeps_old_lyrics_when_nothing_is_heard(db_session, tmp_path, monkeypatch):
+    media, calls = _auto_lyrics_fixture(
+        db_session, tmp_path, monkeypatch, '[{"start": 1, "end": 2, "text": "Old"}]', redo=True, segments=[]
+    )
+
+    assert "Old" in (tmp_path / "media" / "auto.json").read_text(encoding="utf-8")
+    assert (media.lyrics_hidden, media.lyrics_offset_ms) == (True, 750)
+    calls["broadcast"].assert_awaited_once_with(media.id, updated=False, hidden=True)

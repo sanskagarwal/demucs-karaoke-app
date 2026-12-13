@@ -2588,6 +2588,12 @@ function connectStageWebSocket(force = false) {
                 await refreshStageState();
                 return;
             }
+            if (messageType === "lyrics_updated") {
+                if (currentItem && currentItem.media_id === message?.data?.media_id) {
+                    await refreshStageState();
+                }
+                return;
+            }
             if (messageType === "history_cleared") {
                 stageHistorySnapshot = [];
                 renderQueuePreview(stageQueueSnapshot);

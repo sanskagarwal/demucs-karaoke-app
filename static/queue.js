@@ -72,6 +72,12 @@ const stageRemoteLyricsOffsetDownBtn = document.getElementById('stage-remote-lyr
 const stageRemoteLyricsOffsetUpBtn = document.getElementById('stage-remote-lyrics-offset-up-btn');
 const stageRemoteLyricsOffsetValue = document.getElementById('stage-remote-lyrics-offset-value');
 const stageRemoteLyricsAutoBadge = document.getElementById('stage-remote-lyrics-auto-badge');
+const stageRemoteLyricsFix = document.getElementById('stage-remote-lyrics-fix');
+const stageRemoteLyricsFixStatus = document.getElementById('stage-remote-lyrics-fix-status');
+const stageRemoteLyricsRedoBtn = document.getElementById('stage-remote-lyrics-redo-btn');
+const stageRemoteLyricsHideBtn = document.getElementById('stage-remote-lyrics-hide-btn');
+const stageRemoteLyricsHideIcon = document.getElementById('stage-remote-lyrics-hide-icon');
+const stageRemoteLyricsHideLabel = document.getElementById('stage-remote-lyrics-hide-label');
 const LYRICS_OFFSET_STEP_MS = 250;
 const LYRICS_OFFSET_LIMIT_MS = 10000;
 const STAGE_PITCH_SEMITONES_LIMIT = 6;
@@ -130,6 +136,10 @@ let stageRemoteTempo = 1.0;
 let stageRemoteMediaId = null;
 let stageRemoteLyricsOffsetMs = 0;
 let stageRemoteLyricsAuto = false;
+let stageRemotePlayingItemId = null;
+let stageRemoteLyricsHidden = false;
+let stageRemoteLyricsRedoMediaId = null;
+let stageRemoteLyricsFixMessage = '';
 let stageRemoteLyricsBackgroundEnabled = true;
 let stageRemoteLyricsAvailable = false;
 let stageRemoteCanControl = isAdminUser;
@@ -2507,6 +2517,9 @@ class QueueWebSocket {
             case 'queue_cleared':
                 window.dispatchEvent(new CustomEvent('queue_cleared', { detail: message.data }));
                 break;
+            case 'lyrics_updated':
+                window.dispatchEvent(new CustomEvent('lyrics_updated', { detail: message.data }));
+                break;
             case 'history_cleared':
                 window.dispatchEvent(new CustomEvent('history_cleared'));
                 break;
@@ -2917,13 +2930,87 @@ function syncStageVocalsAvailability(queue) {
         stageRemoteLyricsOffsetMs = Number(playingItem?.lyrics_offset_ms) || 0;
     }
     stageRemoteLyricsAuto = Boolean(playingItem?.lyrics_auto);
+    stageRemotePlayingItemId = playingItem?.id ?? null;
+    stageRemoteLyricsHidden = Boolean(playingItem?.lyrics_hidden);
     updateReactionBar();
     stageRemoteVocalsAvailable = Boolean(playingItem && playingItem.vocals_path);
     if (!stageRemoteVocalsAvailable) {
         stageRemoteVocalsEnabled = false;
     }
     updateStageRemoteVocalsUi();
+    updateStageRemoteLyricsFixUi();
 }
+
+function updateStageRemoteLyricsFixUi() {
+    if (!stageRemoteLyricsFix) {
+        return;
+    }
+    stageRemoteLyricsFix.classList.toggle('hidden', stageRemotePlayingItemId === null);
+    const redoing = stageRemoteMediaId !== null && stageRemoteLyricsRedoMediaId === stageRemoteMediaId;
+    if (stageRemoteLyricsFixStatus) {
+        stageRemoteLyricsFixStatus.textContent = redoing
+            ? t('queue.lyrics_redoing')
+            : (stageRemoteLyricsFixMessage || t('queue.lyrics_wrong'));
+    }
+    if (stageRemoteLyricsRedoBtn) {
+        stageRemoteLyricsRedoBtn.disabled = redoing || !stageRemoteVocalsAvailable;
+    }
+    if (stageRemoteLyricsHideIcon) {
+        stageRemoteLyricsHideIcon.textContent = stageRemoteLyricsHidden ? 'subtitles' : 'subtitles_off';
+    }
+    if (stageRemoteLyricsHideLabel) {
+        stageRemoteLyricsHideLabel.textContent = stageRemoteLyricsHidden ? t('queue.lyrics_show') : t('queue.lyrics_hide');
+    }
+}
+
+async function redoStageRemoteLyrics() {
+    if (stageRemotePlayingItemId === null || !confirm(t('queue.confirm_lyrics_redo'))) {
+        return;
+    }
+    stageRemoteLyricsRedoMediaId = stageRemoteMediaId;
+    stageRemoteLyricsFixMessage = '';
+    updateStageRemoteLyricsFixUi();
+    try {
+        const response = await fetch(`${API_BASE}/api/queue/${stageRemotePlayingItemId}/lyrics/redo`, { method: 'POST' });
+        if (!response.ok) {
+            throw new Error(`Redo lyrics failed: ${response.status}`);
+        }
+    } catch (error) {
+        logger.warn('Redo lyrics failed:', error);
+        stageRemoteLyricsRedoMediaId = null;
+        stageRemoteLyricsFixMessage = t('queue.lyrics_redo_failed');
+        updateStageRemoteLyricsFixUi();
+    }
+}
+
+async function toggleStageRemoteLyricsHidden() {
+    if (stageRemotePlayingItemId === null) {
+        return;
+    }
+    const hidden = !stageRemoteLyricsHidden;
+    if (stageRemoteLyricsHideBtn) stageRemoteLyricsHideBtn.disabled = true;
+    try {
+        const response = await fetch(`${API_BASE}/api/queue/${stageRemotePlayingItemId}/lyrics/hidden`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ hidden }),
+        });
+        if (!response.ok) {
+            throw new Error(`Hide lyrics failed: ${response.status}`);
+        }
+        stageRemoteLyricsHidden = hidden;
+        stageRemoteLyricsFixMessage = '';
+    } catch (error) {
+        logger.warn('Hide lyrics failed:', error);
+        stageRemoteLyricsFixMessage = t('queue.lyrics_hide_failed');
+    } finally {
+        if (stageRemoteLyricsHideBtn) stageRemoteLyricsHideBtn.disabled = false;
+        updateStageRemoteLyricsFixUi();
+    }
+}
+
+stageRemoteLyricsRedoBtn?.addEventListener('click', redoStageRemoteLyrics);
+stageRemoteLyricsHideBtn?.addEventListener('click', toggleStageRemoteLyricsHidden);
 
 function syncStageLyricsAvailability(queue) {
     const playingItem = Array.isArray(queue) ? queue.find((item) => item.status === 'playing') : null;
@@ -3657,6 +3744,14 @@ async function clearPlayHistory() {
 
 window.addEventListener('current_item_changed', schedulePlayHistoryRefresh);
 window.addEventListener('history_cleared', () => renderPlayHistory([]));
+window.addEventListener('lyrics_updated', (event) => {
+    const mediaId = event.detail?.media_id;
+    if (mediaId === stageRemoteLyricsRedoMediaId) {
+        stageRemoteLyricsRedoMediaId = null;
+        stageRemoteLyricsFixMessage = event.detail?.updated ? t('queue.lyrics_redo_done') : t('queue.lyrics_redo_none');
+    }
+    refreshQueue(true);
+});
 refreshPlayHistory();
 
 const partyPrepPanel = document.getElementById('party-prep-panel');

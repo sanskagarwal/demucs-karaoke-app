@@ -935,5 +935,18 @@
   "queue.send_reaction": "发送表情",
   "queue.clear_history": "清除",
   "queue.confirm_clear_history": "为所有人清除最近播放列表？",
-  "queue.clear_history_failed": "无法清除最近播放。"
+  "queue.clear_history_failed": "无法清除最近播放。",
+  "queue.lyrics_wrong": "歌词不对？",
+  "queue.lyrics_redo": "重新生成",
+  "queue.lyrics_redo_hint": "根据人声重新识别歌词（约一分钟）",
+  "queue.lyrics_hide": "隐藏",
+  "queue.lyrics_show": "显示",
+  "queue.confirm_lyrics_redo": "根据人声重新生成歌词？约需一分钟，完成前保留当前歌词。",
+  "queue.lyrics_redoing": "正在重新生成歌词…",
+  "queue.lyrics_redo_done": "歌词已更新",
+  "queue.lyrics_redo_none": "未识别到新歌词，保留原歌词",
+  "queue.lyrics_redo_failed": "无法重新生成",
+  "queue.lyrics_hide_failed": "无法更改歌词",
+  "task.lyrics_updated": "歌词已更新",
+  "task.lyrics_not_found": "未找到新歌词"
 }

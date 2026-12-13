@@ -117,6 +117,7 @@ class MediaItem(Base):
     # Positive values show lyrics later than the aligned timestamps.
     lyrics_offset_ms = Column(Integer, nullable=False, default=0, server_default="0")
     lyrics_auto = Column(Boolean, nullable=False, default=False, server_default="0")
+    lyrics_hidden = Column(Boolean, nullable=False, default=False, server_default="0")
     created_at = Column(DateTime, default=utc_now, nullable=False)
     updated_at = Column(
         DateTime, default=utc_now, onupdate=utc_now, nullable=False
@@ -316,6 +317,12 @@ class QueueItemMoveRequest(BaseModel):
     direction: Literal["up", "down"]
 
 
+class QueueItemLyricsHiddenRequest(BaseModel):
+    """Request to hide or show lyrics for a queue item's song."""
+
+    hidden: bool
+
+
 class LyricsResolveRequest(BaseModel):
     """Request to resolve lyrics for queue configuration."""
 
@@ -397,6 +404,7 @@ class QueueItemResponse(BaseModel):
     vocals_path: Optional[str] = None
     lyrics_offset_ms: int = 0
     lyrics_auto: bool = False
+    lyrics_hidden: bool = False
     whisperx_align_language_override: Optional[str] = None
     process_lyrics_lines: bool = False
     max_line_length: Optional[int] = None

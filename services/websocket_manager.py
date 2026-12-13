@@ -604,6 +604,18 @@ class ConnectionManager:
             targets,
         )
 
+    async def broadcast_lyrics_updated(self, media_id: int, *, updated: bool, hidden: bool):
+        """Broadcast when a song's lyrics were redone or hidden/shown."""
+        targets = await self._get_connections_by_roles(self.QUEUE_EVENT_ROLES)
+        await self._broadcast_to_connections(
+            {
+                "type": "lyrics_updated",
+                "data": {"media_id": media_id, "updated": updated, "hidden": hidden},
+                "timestamp": self._timestamp(),
+            },
+            targets,
+        )
+
     async def broadcast_current_item_changed(
         self, current_id: int | None, previous_id: int | None = None
     ):

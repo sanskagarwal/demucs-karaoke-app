@@ -117,6 +117,18 @@ class ProcessingTaskService:
             task_type="media_prepare_youtube",
         )
 
+    def get_or_create_media_redo_lyrics_task(
+        self,
+        db: Session,
+        media_item_id: int,
+    ) -> ProcessingTask:
+        """Return an active re-transcribe-lyrics task for a media item or create one."""
+        return self._get_or_create_media_task(
+            db,
+            media_item_id,
+            task_type="media_redo_lyrics",
+        )
+
     def get_or_create_media_karaoke_align_task(
         self,
         db: Session,

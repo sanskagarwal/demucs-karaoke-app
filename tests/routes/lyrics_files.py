@@ -107,6 +107,39 @@ def test_get_queue_item_lyrics_cues_from_lrc(client):
         if lyrics_file.exists():
             lyrics_file.unlink()
 
+def test_hide_lyrics_keeps_file_and_redo_needs_vocals(client):
+    """Hiding lyrics is saved per song without deleting the file; redo requires separated vocals."""
+    created = client.post(
+        "/api/queue/",
+        json={"youtube_id": "lyric-hide-1", "title": "Lyric Hide", "is_karaoke": False},
+    ).json()
+    lyrics_file = Path(settings.media_path) / "route-hide.lrc"
+    lyrics_file.write_text("[00:00.00]Line one\n", encoding="utf-8")
+    with TestingSessionLocal() as db:
+        row = db.query(QueueItem).filter(QueueItem.id == created["id"]).first()
+        row.media.lyrics_path = "/media/route-hide.lrc"
+        db.commit()
+
+    try:
+        client.cookies.set("karaoke_guest_id", "guest-hide")
+        assert client.post(f"/api/queue/{created['id']}/lyrics/hidden", json={"hidden": True}).status_code == 403
+        authenticate_admin_client(client)
+
+        hidden = client.post(f"/api/queue/{created['id']}/lyrics/hidden", json={"hidden": True})
+        assert hidden.status_code == 200
+        assert (hidden.json()["lyrics_hidden"], hidden.json()["lyrics_path"]) == (True, None)
+        assert client.get(f"/api/queue/{created['id']}/lyrics-cues").status_code == 404
+        assert lyrics_file.exists()
+
+        shown = client.post(f"/api/queue/{created['id']}/lyrics/hidden", json={"hidden": False}).json()
+        assert (shown["lyrics_hidden"], shown["lyrics_path"]) == (False, "/media/route-hide.lrc")
+        assert client.get(f"/api/queue/{created['id']}/lyrics-cues").status_code == 200
+
+        redo = client.post(f"/api/queue/{created['id']}/lyrics/redo")
+        assert redo.status_code == 409
+    finally:
+        lyrics_file.unlink(missing_ok=True)
+
 def test_get_queue_item_lyrics_cues_from_json(client):
     """Lyrics cues endpoint should read JSON sidecar files."""
     created = client.post(
