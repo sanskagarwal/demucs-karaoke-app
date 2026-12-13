@@ -1291,6 +1291,64 @@ function resetSyncStateForSourceSwap() {
     }
 }
 
+// Detached, muted media elements buffer the next ready song so the browser cache already holds
+// its start when the song switches. Kept separate from the stage elements (audio graph is bound to them).
+const NEXT_SONG_WARMUP_AFTER_S = 8;
+const nextSongWarmers = { media: null, vocals: null };
+let warmedNextSongKey = "";
+
+function nextReadyQueueItem() {
+    return stageQueueSnapshot
+        .filter((item) => item.status === "ready" && item.media_path && item.id !== currentItemId)
+        .sort((a, b) => (a.position - b.position) || (a.id - b.id))[0] || null;
+}
+
+function setWarmerSource(slot, kind, src) {
+    let element = nextSongWarmers[slot];
+    if (!src) {
+        if (element) {
+            element.removeAttribute("src");
+            element.load();
+            nextSongWarmers[slot] = null;
+        }
+        return;
+    }
+    if (!element || element.tagName.toLowerCase() !== kind) {
+        setWarmerSource(slot, kind, "");
+        element = document.createElement(kind);
+        element.muted = true;
+        element.preload = "auto";
+        nextSongWarmers[slot] = element;
+    }
+    element.src = src;
+    element.load();
+}
+
+function releaseNextSongWarmers() {
+    setWarmerSource("media", "video", "");
+    setWarmerSource("vocals", "audio", "");
+    warmedNextSongKey = "";
+}
+
+function maybeWarmNextSong() {
+    const playing = stageQueueSnapshot.find((item) => item.status === "playing");
+    if ((playing?.id ?? null) !== currentItemId) return; // switch in progress
+    const next = nextReadyQueueItem();
+    const vocalsSrc = next && !IOS_STAGE_BROWSER ? (next.vocals_path || "") : "";
+    const key = next ? `${next.media_path}|${vocalsSrc}` : "";
+    if (key === warmedNextSongKey) return;
+    if (!next) {
+        releaseNextSongWarmers();
+        return;
+    }
+    // Let the current song get going first so warming never competes with its start.
+    const primary = getPrimaryPlayer();
+    if (currentItem && primary && (primary.currentTime || 0) < NEXT_SONG_WARMUP_AFTER_S) return;
+    warmedNextSongKey = key;
+    setWarmerSource("media", mediaKindFromItem(next) === "audio" ? "audio" : "video", next.media_path);
+    setWarmerSource("vocals", "audio", vocalsSrc);
+}
+
 // Stop the old song and abort its downloads right away so the next song's requests are not
 // stuck behind them (browsers allow only ~6 connections per host).
 function releaseStageMediaForSwitch() {
@@ -1340,6 +1398,7 @@ async function applyCurrentPlaybackItem(item) {
         return;
     }
     resetSyncStateForSourceSwap();
+    releaseNextSongWarmers();
     clearLyricsRenderers();
     if (vocalsAudio) {
         vocalsAudio.pause();
@@ -2309,6 +2368,7 @@ function updateUpNextToast(mediaElement) {
 function renderQueuePreview(queue) {
     stageQueueSnapshot = Array.isArray(queue) ? queue : [];
     renderLobbyQueue(stageQueueSnapshot);
+    maybeWarmNextSong();
     if (!queuePreview || !upNextCount) return;
 
     // Played songs only change when queue membership changes, so refetch on that alone.
@@ -2834,6 +2894,7 @@ function bindPrimaryMediaEvents(mediaElement) {
         sendPlaybackTimeUpdate(false);
         updateLyricsForTime(mediaElement.currentTime || 0);
         updateUpNextToast(mediaElement);
+        maybeWarmNextSong();
     });
     mediaElement.addEventListener("seeking", () => {
         if (mediaElement !== getPrimaryPlayer()) {

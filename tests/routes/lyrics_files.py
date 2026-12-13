@@ -57,6 +57,12 @@ def test_media_file_served_from_media_mount(client):
         response = client.get("/media/test-media-file.txt")
         assert response.status_code == 200
         assert response.text == "ok"
+        # Cacheable for next-song pre-buffering, but always revalidated so regenerated files are not stale.
+        assert response.headers["cache-control"] == "no-cache"
+        assert response.headers["etag"]
+        assert client.get(
+            "/media/test-media-file.txt", headers={"If-None-Match": response.headers["etag"]}
+        ).status_code == 304
     finally:
         if media_file.exists():
             media_file.unlink()
