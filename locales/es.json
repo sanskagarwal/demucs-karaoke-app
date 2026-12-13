@@ -1017,5 +1017,7 @@
   "queue.status_failed_plain": "No se pudo preparar",
   "queue.status_ready_plain": "Lista para cantar",
   "queue.waiting_ahead": "En espera · {count} antes",
-  "queue.getting_ready": "Preparando"
+  "queue.getting_ready": "Preparando",
+  "stage.seek_back_five": "Back 5 seconds",
+  "stage.seek_back_short": "−5s"
 }

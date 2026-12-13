@@ -40,6 +40,7 @@ const stageRemotePlayPauseLabel = document.getElementById('stage-remote-play-pau
 const stageRemoteSkipBtn = document.getElementById('stage-remote-skip-btn');
 const stageRemoteResyncBtn = document.getElementById('stage-remote-resync-btn');
 const stageRemoteSeekForwardBtn = document.getElementById('stage-remote-seek-forward-btn');
+const stageRemoteSeekBackBtn = document.getElementById('stage-remote-seek-back-btn');
 const stageRemoteLyricsSettingsBtn = document.getElementById('stage-remote-lyrics-settings-btn');
 const stageRemoteLyricsToggleIcon = document.getElementById('stage-remote-lyrics-toggle-icon');
 const stageRemoteLyricsToggleLabel = document.getElementById('stage-remote-lyrics-toggle-label');
@@ -2112,7 +2113,8 @@ function upsertQueueItemState(item) {
             if (normalized.processing_ahead == null && previous.processing_ahead != null && merged.status === previous.status) {
                 merged.processing_ahead = previous.processing_ahead;
             }
-            needsLineRefresh = merged.status !== previous.status;
+            needsLineRefresh = merged.status !== previous.status
+                || (merged.status === 'pending' && merged.position !== previous.position);
             queue[index] = merged;
         } else {
             queue.push(normalized);
@@ -2796,10 +2798,11 @@ function updateStageRemotePlayPauseUi() {
 }
 
 function updateStageRemoteSeekForwardUi() {
-    if (!stageRemoteSeekForwardBtn) return;
     const connected = !!(queueWebSocket && queueWebSocket.isConnected);
     const hasConnectedStage = stageRemoteStageDisplays.length > 0;
-    stageRemoteSeekForwardBtn.disabled = !connected || !stageRemoteCanControl || !hasConnectedStage;
+    [stageRemoteSeekForwardBtn, stageRemoteSeekBackBtn].forEach((button) => {
+        if (button) button.disabled = !connected || !stageRemoteCanControl || !hasConnectedStage;
+    });
 }
 
 function updateStageRemoteVocalsUi() {
@@ -3307,25 +3310,26 @@ if (stageRemoteResyncBtn) {
     });
 }
 
-if (stageRemoteSeekForwardBtn) {
-    stageRemoteSeekForwardBtn.addEventListener('click', () => {
-        if (!queueWebSocket) return;
-        if (!canSendStageControl()) return;
-        const sent = queueWebSocket.send({
-            type: 'stage_command',
-            data: {
-                command: 'seek_relative',
-                source: 'queue',
-                offset_seconds: 5,
-                is_paused: stageRemotePaused,
-            },
-            timestamp: Date.now(),
-        });
-        if (!sent) {
-            alert(t('queue.stage_offline'));
-        }
+function sendStageSeekRelative(offsetSeconds) {
+    if (!queueWebSocket) return;
+    if (!canSendStageControl()) return;
+    const sent = queueWebSocket.send({
+        type: 'stage_command',
+        data: {
+            command: 'seek_relative',
+            source: 'queue',
+            offset_seconds: offsetSeconds,
+            is_paused: stageRemotePaused,
+        },
+        timestamp: Date.now(),
     });
+    if (!sent) {
+        alert(t('queue.stage_offline'));
+    }
 }
+
+stageRemoteSeekForwardBtn?.addEventListener('click', () => sendStageSeekRelative(5));
+stageRemoteSeekBackBtn?.addEventListener('click', () => sendStageSeekRelative(-5));
 
 function sendStageLyricsEnabled(nextEnabled, { requireLyricsTrack = false } = {}) {
     if (!queueWebSocket) return false;

@@ -28,51 +28,6 @@
                     <h1 class="truncate font-headline font-bold text-lg text-on-surface">{% block header_title %}{{ t('app.karaoke') }}{% endblock %}</h1>
                 </div>
             </div>
-            <nav class="flex min-w-0 flex-wrap items-center justify-end gap-1 sm:gap-2">
-                <div class="relative inline-flex">
-                    <form id="language-form" action="{{ app_url('/language') }}" method="post" class="hidden">
-                        <input type="hidden" name="next" value="{{ request.url.path }}">
-                        <select
-                            id="language-select"
-                            name="language"
-                            class="hidden"
-                        >
-                            {% for locale in supported_locales() %}
-                            <option value="{{ locale.code }}" {% if locale.code == current_locale(request) %}selected{% endif %}>
-                                {% if locale.code == 'en' %}EN{% else %}ZH{% endif %}
-                            </option>
-                            {% endfor %}
-                        </select>
-                    </form>
-                    <button
-                        id="language-selector-btn"
-                        type="button"
-                        class="flex-none text-primary active:scale-95 transition-transform p-1.5 hover:bg-primary/10 rounded-full sm:p-2"
-                        aria-label="{{ t('app.language') }}"
-                        title="{{ t('app.language') }}"
-                    >
-                        <span class="material-symbols-outlined">language</span>
-                    </button>
-                    <!-- Language Popover Menu -->
-                    <div
-                        id="language-popover"
-                        class="hidden absolute top-full right-0 mt-1 z-50 min-w-32 rounded-lg bg-surface-container border border-white/10 shadow-lg"
-                    >
-                        <div class="py-2">
-                            {% for locale in supported_locales() %}
-                            <button
-                                type="button"
-                                data-language="{{ locale.code }}"
-                                class="w-full flex items-center gap-3 px-4 py-2 text-sm text-on-surface hover:bg-surface-container-high/50 transition-colors {% if current_locale(request) == locale.code %}bg-primary/10 text-primary{% endif %}"
-                            >
-                                <span class="material-symbols-outlined text-base">language</span>
-                                <span>{{ locale.label }}</span>
-                            </button>
-                            {% endfor %}
-                        </div>
-                    </div>
-                </div>
-            </nav>
         </div>
     </header>
     {% block content %}{% endblock %}
@@ -115,7 +70,6 @@
         };
     </script>
     <script src="{{ app_url('/static/app-urls.js') }}"></script>
-    <script src="{{ app_url('/static/language-selector.js') }}"></script>
     <script src="{{ app_url('/static/task-progress.js') }}"></script>
     <script src="{{ static_asset_url('/static/websocket-lifecycle.js') }}"></script>
     {% block scripts %}{% endblock %}

@@ -207,20 +207,13 @@ class QueueService:
 
     @staticmethod
     def _attach_processing_line(db: Session, responses: List[QueueItemResponse]) -> None:
-        """Tasks run one by one in submission order, so a song's place in line is its rank among unfinished tasks."""
+        """A song's place in the preparation line is its rank among unfinished tasks."""
         waiting = [response for response in responses if response.task_id is not None]
         if not waiting:
             return
-        running = {"downloading", "processing"}
-        unfinished_ids = [
-            task_id
-            for task_id, _ in sorted(
-                db.query(ProcessingTask.id, ProcessingTask.status)
-                .filter(ProcessingTask.status.in_(["pending", *running]))
-                .all(),
-                key=lambda row: (row[1] not in running, row[0]),
-            )
-        ]
+        from services.processing_order import ordered_unfinished_tasks
+
+        unfinished_ids = [task.id for task in ordered_unfinished_tasks(db)]
         rank = {task_id: index for index, task_id in enumerate(unfinished_ids)}
         for response in waiting:
             response.processing_ahead = rank.get(response.task_id)

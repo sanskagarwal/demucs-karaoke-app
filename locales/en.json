@@ -837,7 +837,7 @@
   "stage.shortcuts_zen": "Toggle zen mode (hide controls)",
   "stage.resync": "Resync",
   "stage.seek_forward_five": "Skip forward 5 seconds",
-  "stage.seek_forward_short": "+5",
+  "stage.seek_forward_short": "+5s",
   "stage.skip_failed": "Skip failed",
   "stage.ios_vocals_warning_detail": "iPhone and iPad browsers cannot keep the separate guide-vocal track stable here, so vocals are disabled and the main media keeps playing smoothly.",
   "stage.ios_vocals_warning_title": "Guide vocals disabled on iPhone/iPad",
@@ -950,7 +950,7 @@
   "task.lyrics_updated": "Lyrics updated",
   "task.lyrics_not_found": "No new lyrics found",
   "common.details": "Details",
-  "queue.lyrics_on_phone": "Lyrics on my phone",
+  "queue.lyrics_on_phone": "Follow lyrics",
   "queue.play_next": "Play next",
   "queue.play_now_failed": "Could not play this song now",
   "media.karaoke_ready": "Karaoke-ready",
@@ -1017,5 +1017,7 @@
   "queue.status_failed_plain": "Couldn't prepare",
   "queue.status_ready_plain": "Ready to sing",
   "queue.waiting_ahead": "Waiting · {count} ahead",
-  "queue.getting_ready": "Getting ready"
+  "queue.getting_ready": "Getting ready",
+  "stage.seek_back_five": "Back 5 seconds",
+  "stage.seek_back_short": "−5s"
 }

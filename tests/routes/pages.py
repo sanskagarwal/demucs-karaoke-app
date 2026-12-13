@@ -215,7 +215,7 @@ def test_queue_page_renders_simplified_chinese_locale(client):
     assert '<html class="dark" lang="zh-CN">' in response.text
     assert "卡拉 OK 队列" in response.text
     assert "搜索本地媒体库和 YouTube" in response.text
-    assert 'id="language-select"' in response.text
+    assert 'id="language-select"' not in response.text
 
 def test_queue_page_renders_requester_label(client):
     """Queue page should render requester labels without template errors."""

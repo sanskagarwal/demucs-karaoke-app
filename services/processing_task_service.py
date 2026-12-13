@@ -4,7 +4,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import threading
-from concurrent.futures import Future, ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import Any
 
@@ -23,6 +23,7 @@ from models import (
     normalize_line_processing_settings,
 )
 from services.media_library_maintenance_service import MediaLibraryMaintenanceService
+from services.processing_order import ordered_task_ids, ordered_unfinished_tasks
 from services.task_stream_service import task_stream_manager
 
 logger = logging.getLogger(__name__)
@@ -411,15 +412,8 @@ class ProcessingTaskService:
         return [self.to_response(task) for task in tasks]
 
     def processing_line(self, db: Session, *, failed_limit: int = 10) -> dict[str, list[dict[str, Any]]]:
-        """Unfinished tasks in run order (running first, then waiting by id) plus recent failures."""
-        running_statuses = {
-            ProcessingTaskStatus.DOWNLOADING.value,
-            ProcessingTaskStatus.PROCESSING.value,
-        }
-        unfinished = sorted(
-            db.query(ProcessingTask).filter(ProcessingTask.status.in_(self.ACTIVE_STATUSES)).all(),
-            key=lambda task: (task.status not in running_statuses, task.id),
-        )
+        """Unfinished tasks in run order (running first, then by queue position) plus recent failures."""
+        unfinished = ordered_unfinished_tasks(db)
         failed = (
             db.query(ProcessingTask)
             .filter(ProcessingTask.status == ProcessingTaskStatus.FAILED.value)
@@ -1151,6 +1145,7 @@ class TaskExecutionCoordinator:
         self._max_workers = max(1, int(max_workers or settings.processing_max_workers))
         self._active_task_ids: set[int] = set()
         self._task_contexts: dict[int, dict[str, Any]] = {}
+        self._waiting_task_ids: set[int] = set()
         self._lock = threading.Lock()
         self._executor: ThreadPoolExecutor | None = None
 
@@ -1163,33 +1158,40 @@ class TaskExecutionCoordinator:
         return self._executor
 
     def start(self, task_id: int):
-        """Start a background worker for the task if one is not already running."""
-        future: Future
+        """Queue the task; a free worker runs whichever waiting task is highest in the stage queue."""
         with self._lock:
             if task_id in self._active_task_ids:
                 return
             self._active_task_ids.add(task_id)
-            cancel_event = threading.Event()
-            self._task_contexts[task_id] = {
-                "cancel_event": cancel_event,
-                "future": None,
-            }
+            self._waiting_task_ids.add(task_id)
+            self._task_contexts[task_id] = {"cancel_event": threading.Event()}
             executor = self._ensure_executor_locked()
-            future = executor.submit(self._run_task, task_id)
-            self._task_contexts[task_id]["future"] = future
-        future.add_done_callback(
-            lambda completed, completed_task_id=task_id: self._discard_canceled_future(
-                completed_task_id,
-                completed,
-            )
-        )
+            # One runner per started task; each runner picks the best waiting task when a worker frees up.
+            executor.submit(self._run_next_waiting)
 
-    def _discard_canceled_future(self, task_id: int, future: Future) -> None:
-        if not future.cancelled():
+    def _next_waiting_task_id(self, waiting: list[int]) -> int:
+        db = SessionLocal()
+        try:
+            return ordered_task_ids(db, waiting)[0]
+        except Exception:
+            logger.exception("Could not order waiting processing tasks; falling back to submission order")
+            return min(waiting)
+        finally:
+            db.close()
+
+    def _run_next_waiting(self) -> None:
+        while True:
+            with self._lock:
+                waiting = list(self._waiting_task_ids)
+            if not waiting:
+                return
+            task_id = self._next_waiting_task_id(waiting)
+            with self._lock:
+                if task_id not in self._waiting_task_ids:
+                    continue
+                self._waiting_task_ids.discard(task_id)
+            self._run_task(task_id)
             return
-        with self._lock:
-            self._active_task_ids.discard(task_id)
-            self._task_contexts.pop(task_id, None)
 
     def _run_task(self, task_id: int):
         from services.karaoke_service import KaraokeService
@@ -1228,7 +1230,6 @@ class TaskExecutionCoordinator:
 
     def cancel(self, task_id: int) -> bool:
         """Request cooperative cancellation for a running or queued task."""
-        future: Future | None = None
         with self._lock:
             context = self._task_contexts.get(task_id)
             if context is None:
@@ -1236,9 +1237,11 @@ class TaskExecutionCoordinator:
             cancel_event = context.get("cancel_event")
             if isinstance(cancel_event, threading.Event):
                 cancel_event.set()
-            future = context.get("future")
-        if isinstance(future, Future):
-            future.cancel()
+            if task_id in self._waiting_task_ids:
+                # Never started: drop it so its runner moves on to the next waiting task.
+                self._waiting_task_ids.discard(task_id)
+                self._active_task_ids.discard(task_id)
+                self._task_contexts.pop(task_id, None)
         return True
 
     def cancel_many(self, task_ids: list[int]) -> list[int]:
@@ -1262,6 +1265,7 @@ class TaskExecutionCoordinator:
         """Request cooperative cancellation and retire worker threads."""
         with self._lock:
             contexts = list(self._task_contexts.values())
+            self._waiting_task_ids.clear()
             executor = self._executor
             self._executor = None
         for context in contexts:

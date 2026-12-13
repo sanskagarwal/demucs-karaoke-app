@@ -949,6 +949,63 @@ def test_task_execution_coordinator_bounds_parallel_workers(monkeypatch):
         coordinator.shutdown(wait=True)
 
 
+def test_task_execution_coordinator_runs_waiting_tasks_in_queue_order(db_session, monkeypatch):
+    """Moving a song up the stage queue should also move it up the preparation line."""
+    import services.processing_task_service as processing_module
+    from services.processing_task_service import TaskExecutionCoordinator
+
+    monkeypatch.setattr(processing_module, "SessionLocal", TestingSessionLocal)
+    media = MediaItem(title="Line", file_stem="line", media_path="/media/line.mp4", missing=False)
+    db_session.add(media)
+    db_session.commit()
+    task_ids = []
+    for position in (300, 200, 100):
+        item = QueueItem(media_id=media.id, position=position, requested_karaoke=True, status=QueueStatus.PENDING.value)
+        db_session.add(item)
+        db_session.commit()
+        task = ProcessingTask(
+            task_type="queue_prepare",
+            source_kind="youtube",
+            target_queue_item_id=item.id,
+            status=ProcessingTaskStatus.PENDING.value,
+            stage="queued",
+        )
+        db_session.add(task)
+        db_session.commit()
+        task_ids.append(task.id)
+    prep_task = ProcessingTask(task_type="party_prep", source_kind="youtube", status="pending", stage="queued")
+    db_session.add(prep_task)
+    db_session.commit()
+
+    coordinator = TaskExecutionCoordinator(max_workers=1)
+    release = threading.Event()
+    first_started = threading.Event()
+    all_done = threading.Event()
+    order: list[int] = []
+
+    def fake_run(task_id):
+        order.append(task_id)
+        if len(order) == 1:
+            first_started.set()
+            release.wait(timeout=2)
+        if len(order) == 4:
+            all_done.set()
+
+    monkeypatch.setattr(coordinator, "_run_task", fake_run)
+    try:
+        coordinator.start(prep_task.id)
+        assert first_started.wait(timeout=1)
+        for task_id in task_ids:
+            coordinator.start(task_id)
+        release.set()
+        assert all_done.wait(timeout=2)
+    finally:
+        release.set()
+        coordinator.shutdown(wait=True)
+
+    assert order == [prep_task.id, task_ids[2], task_ids[1], task_ids[0]]
+
+
 @pytest.mark.asyncio
 async def test_task_stream_cross_thread_delivery_is_bounded():
     from services.task_stream_service import TaskStreamManager
