@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional, Sequence
 
 from services.lyrics_provider_config import ProviderPlan, ProviderPlanEntry
+from services.lyrics_quality import is_junk_lyrics
 from services.lyrics_types import InferredSong, LyricsPayload, LyricsProvider
 from services.lyrics_upgrades import LyricsUpgrader, default_upgraders
 from services import rate_limit
@@ -225,6 +226,10 @@ class LyricsResolver:
         payload = self._normalize(entry.provider, inferred_song, result)
         if payload is None:
             logger.debug("Lyrics provider found nothing provider=%s custom=%s", entry.name, entry.is_custom)
+            return None
+        if is_junk_lyrics(payload.lyrics):
+            trace.skipped[entry.name] = "junk"
+            logger.info("Ignoring non-lyrics result provider=%s title=%r", entry.name, inferred_song.title)
             return None
         # Validate per candidate so winner selection only counts usable word timing.
         alternatives = validate_alternatives(payload.alternatives)

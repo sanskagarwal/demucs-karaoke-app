@@ -107,6 +107,27 @@ def test_resolver_primary_short_circuits_fallbacks():
     assert trace.winner == "musixmatch"
 
 
+def test_resolver_skips_credit_only_result_and_uses_next_provider():
+    class _CreditsOnly(_Provider):
+        async def fetch(self, inferred_song, **_kwargs):
+            payload = await super().fetch(inferred_song)
+            return LyricsPayload(
+                lyrics="[00:00.00-1] 作词 : Randy Lipsitz\n[00:00.00-1] 作曲 : Randy Lipsitz\n[ti:Song]",
+                is_synced=False,
+                provider=payload.provider,
+                inferred_song=inferred_song,
+                provider_score=200.0,
+            )
+
+    junk = _CreditsOnly("netease")
+    real = _Provider("lrclib", score=10.0)
+
+    payload, trace = _resolve(_plan(junk, real, primary="netease"))
+
+    assert payload.provider == "lrclib"
+    assert trace.skipped["netease"] == "junk"
+
+
 def test_resolver_runs_fallbacks_in_waves_and_stops_when_good_enough():
     providers = [_Provider(f"p{i}", score=50.0) for i in range(5)]
     providers[1].score = 130.0
