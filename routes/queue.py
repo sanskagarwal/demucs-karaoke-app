@@ -241,6 +241,17 @@ def get_play_history(db: Session = Depends(get_db)):
     return queue_service.get_play_history(db)
 
 
+@router.delete("/history")
+async def clear_play_history(
+    db: Session = Depends(get_db),
+    _admin=Depends(require_admin_user),
+):
+    """Clear the recently played list (admin only)."""
+    removed = queue_service.clear_play_history(db)
+    await manager.broadcast_history_cleared()
+    return {"status": "cleared", "removed": removed}
+
+
 @router.get("/current", response_model=QueueItemResponse | None)
 def get_current(db: Session = Depends(get_db)):
     """Get currently playing item."""

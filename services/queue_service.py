@@ -319,6 +319,12 @@ class QueueService:
             )
         )
 
+    def clear_play_history(self, db: Session) -> int:
+        """Delete all play history rows; returns how many were removed."""
+        removed = db.query(PlayHistory).delete()
+        db.commit()
+        return removed
+
     def get_play_history(self, db: Session, limit: int = 30) -> List[PlayHistoryResponse]:
         """Return recently played songs, newest first."""
         rows = (

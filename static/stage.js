@@ -2588,6 +2588,11 @@ function connectStageWebSocket(force = false) {
                 await refreshStageState();
                 return;
             }
+            if (messageType === "history_cleared") {
+                stageHistorySnapshot = [];
+                renderQueuePreview(stageQueueSnapshot);
+                return;
+            }
             if (messageType === "queue_item_added" || messageType === "queue_item_removed" || messageType === "queue_cleared") {
                 const queueResponse = await fetch(window.KaraokeURLs.appUrl('/api/queue/'));
                 if (queueResponse.ok) {

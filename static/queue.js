@@ -2507,6 +2507,9 @@ class QueueWebSocket {
             case 'queue_cleared':
                 window.dispatchEvent(new CustomEvent('queue_cleared', { detail: message.data }));
                 break;
+            case 'history_cleared':
+                window.dispatchEvent(new CustomEvent('history_cleared'));
+                break;
             case 'current_item_changed':
                 window.dispatchEvent(new CustomEvent('current_item_changed', { detail: message.data }));
                 break;
@@ -3550,7 +3553,10 @@ function renderPlayHistory(entries) {
         queueHistoryList.innerHTML = '';
         return;
     }
-    queueHistoryList.innerHTML = `<p class="queue-section-label">${escapeHtml(t('queue.recently_played'))}</p>` + entries.map((entry) => {
+    const clearButton = isAdminUser
+        ? `<button type="button" id="queue-history-clear" class="rounded-full px-2 py-0.5 text-[11px] font-bold normal-case tracking-normal text-secondary transition-colors hover:bg-secondary/10">${escapeHtml(t('queue.clear_history'))}</button>`
+        : '';
+    queueHistoryList.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="queue-section-label">${escapeHtml(t('queue.recently_played'))}</p>${clearButton}</div>` + entries.map((entry) => {
         const thumbnail = escapeHtml(appUrl(entry.thumbnail || '/static/karaoke-icon.png'));
         const details = [
             entry.requested_by_name,
@@ -3569,6 +3575,7 @@ function renderPlayHistory(entries) {
             ${singAgain}
         </article>`;
     }).join('');
+    document.getElementById('queue-history-clear')?.addEventListener('click', clearPlayHistory);
     queueHistoryList.querySelectorAll('.queue-history-sing-again').forEach((button) => {
         const entry = entries.find((candidate) => String(candidate.id) === button.dataset.historyId);
         button.addEventListener('click', () => singHistoryEntryAgain(entry, button));
@@ -3632,7 +3639,24 @@ async function singHistoryEntryAgain(entry, button) {
     }
 }
 
+async function clearPlayHistory() {
+    if (!confirm(t('queue.confirm_clear_history'))) {
+        return;
+    }
+    try {
+        const response = await fetch(`${API_BASE}/api/queue/history`, { method: 'DELETE' });
+        if (!response.ok) {
+            throw new Error(`Clear history failed: ${response.status}`);
+        }
+        renderPlayHistory([]);
+    } catch (error) {
+        logger.warn('Clear history failed:', error);
+        alert(t('queue.clear_history_failed'));
+    }
+}
+
 window.addEventListener('current_item_changed', schedulePlayHistoryRefresh);
+window.addEventListener('history_cleared', () => renderPlayHistory([]));
 refreshPlayHistory();
 
 const partyPrepPanel = document.getElementById('party-prep-panel');

@@ -932,5 +932,8 @@
   "stage.lobby_more": "+{count} altre",
   "stage.lobby_theme_toggle": "Attiva/disattiva tema natalizio",
   "queue.reactions": "Reazioni",
-  "queue.send_reaction": "Invia reazione"
+  "queue.send_reaction": "Invia reazione",
+  "queue.clear_history": "Cancella",
+  "queue.confirm_clear_history": "Cancellare l'elenco dei brani riprodotti di recente per tutti?",
+  "queue.clear_history_failed": "Impossibile cancellare i brani riprodotti di recente."
 }

@@ -932,5 +932,8 @@
   "stage.lobby_more": "+{count} más",
   "stage.lobby_theme_toggle": "Alternar tema navideño",
   "queue.reactions": "Reacciones",
-  "queue.send_reaction": "Enviar reacción"
+  "queue.send_reaction": "Enviar reacción",
+  "queue.clear_history": "Borrar",
+  "queue.confirm_clear_history": "¿Borrar la lista de reproducidas recientemente para todos?",
+  "queue.clear_history_failed": "No se pudo borrar la lista de reproducidas."
 }

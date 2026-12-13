@@ -932,5 +932,8 @@
   "stage.lobby_more": "+{count} more",
   "stage.lobby_theme_toggle": "Toggle Christmas theme",
   "queue.reactions": "Reactions",
-  "queue.send_reaction": "Send reaction"
+  "queue.send_reaction": "Send reaction",
+  "queue.clear_history": "Clear",
+  "queue.confirm_clear_history": "Clear the recently played list for everyone?",
+  "queue.clear_history_failed": "Could not clear recently played."
 }

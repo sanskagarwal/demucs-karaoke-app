@@ -596,6 +596,14 @@ class ConnectionManager:
             targets,
         )
 
+    async def broadcast_history_cleared(self):
+        """Broadcast when the recently played list is cleared."""
+        targets = await self._get_connections_by_roles(self.QUEUE_EVENT_ROLES)
+        await self._broadcast_to_connections(
+            {"type": "history_cleared", "data": {}, "timestamp": self._timestamp()},
+            targets,
+        )
+
     async def broadcast_current_item_changed(
         self, current_id: int | None, previous_id: int | None = None
     ):

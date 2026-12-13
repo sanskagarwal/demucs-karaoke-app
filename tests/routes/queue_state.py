@@ -490,3 +490,15 @@ def test_play_history_records_completed_and_skipped_songs(client):
     assert history[1]["artist"] == "Band"
     assert history[1]["is_karaoke"] is True
     assert history[1]["media_id"] is not None
+
+    admin_cookies = dict(client.cookies)
+    client.cookies.clear()
+    client.cookies.set("karaoke_guest_id", "guest-history")
+    assert client.delete("/api/queue/history").status_code == 403
+
+    client.cookies.clear()
+    for name, value in admin_cookies.items():
+        client.cookies.set(name, value)
+    cleared = client.delete("/api/queue/history")
+    assert cleared.json() == {"status": "cleared", "removed": 2}
+    assert client.get("/api/queue/history").json() == []

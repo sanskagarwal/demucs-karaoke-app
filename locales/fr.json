@@ -932,5 +932,8 @@
   "stage.lobby_more": "+{count} de plus",
   "stage.lobby_theme_toggle": "Activer/désactiver le thème de Noël",
   "queue.reactions": "Réactions",
-  "queue.send_reaction": "Envoyer une réaction"
+  "queue.send_reaction": "Envoyer une réaction",
+  "queue.clear_history": "Effacer",
+  "queue.confirm_clear_history": "Effacer la liste des titres récemment joués pour tout le monde ?",
+  "queue.clear_history_failed": "Impossible d'effacer les titres récemment joués."
 }

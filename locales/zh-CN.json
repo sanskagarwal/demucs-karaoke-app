@@ -932,5 +932,8 @@
   "stage.lobby_more": "还有 {count} 首",
   "stage.lobby_theme_toggle": "切换圣诞主题",
   "queue.reactions": "表情互动",
-  "queue.send_reaction": "发送表情"
+  "queue.send_reaction": "发送表情",
+  "queue.clear_history": "清除",
+  "queue.confirm_clear_history": "为所有人清除最近播放列表？",
+  "queue.clear_history_failed": "无法清除最近播放。"
 }
