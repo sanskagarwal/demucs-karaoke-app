@@ -68,30 +68,35 @@ class YtDlpAdapter:
         with_audio: bool,
     ) -> List[Tuple[Optional[str], Optional[str], bool, bool]]:
         """Return yt-dlp format fallbacks for the current codec policy."""
-        if cls._prefer_avc1_video_codec():
-            if with_audio:
-                return [
-                    ("best[ext=mp4][vcodec^=avc1]", None, False, False),
-                    ("best[ext=mp4][vcodec^=avc1]", "web", False, True),
-                ]
-            return [
-                ("bestvideo[vcodec^=avc1]", None, False, False),
-                ("bestvideo[vcodec^=avc1]", "web", False, True),
-            ]
-
         if with_audio:
-            return [
+            attempts = [
                 (None, None, False, False),
                 ("best[ext=mp4]/best", "web", False, True),
                 ("best", "web", False, True),
             ]
+        else:
+            attempts = [
+                (None, None, False, False),
+                ("bestvideo/best", None, False, False),
+                ("bestvideo[ext=mp4]/best[ext=mp4]/bestvideo/best", "web", False, True),
+                ("bestvideo/best", "web", False, True),
+            ]
 
-        return [
-            (None, None, False, False),
-            ("bestvideo/best", None, False, False),
-            ("bestvideo[ext=mp4]/best[ext=mp4]/bestvideo/best", "web", False, True),
-            ("bestvideo/best", "web", False, True),
-        ]
+        if cls._prefer_avc1_video_codec():
+            # Prefer avc1, but fall back to any codec rather than fail the download.
+            if with_audio:
+                avc_attempts = [
+                    ("best[ext=mp4][vcodec^=avc1]", None, False, False),
+                    ("best[ext=mp4][vcodec^=avc1]", "web", False, True),
+                ]
+            else:
+                avc_attempts = [
+                    ("bestvideo[vcodec^=avc1]", None, False, False),
+                    ("bestvideo[vcodec^=avc1]", "web", False, True),
+                ]
+            return avc_attempts + attempts
+
+        return attempts
 
     def search(self, query: str, max_results: int = 10) -> List[Dict[str, Any]]:
         """

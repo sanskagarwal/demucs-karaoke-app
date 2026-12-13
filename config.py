@@ -124,8 +124,9 @@ class Settings(BaseSettings):
     ytdlp_path: str = "yt-dlp"
     ytdlp_deno_path: str = ""
     ytdlp_proxy_url: str = ""
-    ytdlp_video_resolution: str = "default"
-    ytdlp_video_codec: str = ""
+    # 1080p H.264 keeps downloads small and hardware-decodable on Apple Silicon.
+    ytdlp_video_resolution: str = "1080"
+    ytdlp_video_codec: str = "avc"
     concurrent_ytdlp_search_enabled: bool = False
     lyrics_provider_netease_enabled: bool = True
     lyrics_provider_lrclib_enabled: bool = True

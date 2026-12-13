@@ -230,6 +230,35 @@ def test_download_video_prefers_avc1_only_video_streams(monkeypatch, tmp_path):
     assert "bestvideo[vcodec^=avc1]" in calls[0]
 
 
+def test_download_video_falls_back_to_any_codec_when_avc1_missing(monkeypatch, tmp_path):
+    """Preferring avc1 must not fail videos that only offer VP9/AV1 streams."""
+    adapter = YtDlpAdapter(ytdlp_path="/bin/yt-dlp")
+    youtube_id = "vp9-only-id"
+    expected_output = tmp_path / f"{youtube_id}.webm"
+    calls = []
+    original_video_codec = settings.ytdlp_video_codec
+    settings.ytdlp_video_codec = "avc"
+
+    def fake_run(cmd, check, capture_output, timeout):
+        calls.append(cmd)
+        if any("avc1" in part for part in cmd):
+            raise subprocess.CalledProcessError(
+                1, cmd, stderr=b"ERROR: Requested format is not available"
+            )
+        expected_output.write_bytes(b"video")
+        return subprocess.CompletedProcess(args=cmd, returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    try:
+        result = adapter.download_video(youtube_id, tmp_path)
+    finally:
+        settings.ytdlp_video_codec = original_video_codec
+
+    assert result == expected_output
+    assert len(calls) == 3
+    assert all(not any("avc1" in part for part in call) for call in calls[2:])
+
+
 def test_download_video_with_audio_prefers_avc1_only_progressive_streams(
     monkeypatch,
     tmp_path,
