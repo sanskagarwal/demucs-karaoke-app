@@ -930,5 +930,7 @@
   "stage.lobby_coming_up": "即将播放",
   "stage.lobby_empty": "还没有歌曲——来点第一首吧！",
   "stage.lobby_more": "还有 {count} 首",
-  "stage.lobby_theme_toggle": "切换圣诞主题"
+  "stage.lobby_theme_toggle": "切换圣诞主题",
+  "queue.reactions": "表情互动",
+  "queue.send_reaction": "发送表情"
 }

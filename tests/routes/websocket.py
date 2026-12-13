@@ -1363,3 +1363,21 @@ def test_websocket_stage_time_update_requires_admin(client):
             response = sender.receive_json()
         assert response["type"] == "error"
         assert response["data"]["detail"] == "Admin session required for stage time updates"
+
+
+def test_websocket_reactions_reach_stage_with_rate_limit(client):
+    """Guest emoji reactions are forwarded to stages, validated, and rate limited per connection."""
+    with connected_websocket(client, "stage") as stage:
+        drain_stage_clock_update(stage)
+        with connected_websocket(client, "queue") as sender:
+            sender.send_json({"type": "reaction", "data": {"emoji": "💩"}})
+            assert_event_fields(receive_non_ping(sender), "error", detail="Unsupported reaction")
+            for _ in range(8):
+                sender.send_json({"type": "reaction", "data": {"emoji": "🎉", "name": "  Asha  "}})
+            sender.send_json({"type": "reaction", "data": "bad"})
+            assert_event_fields(receive_non_ping(sender), "error", detail="Unsupported reaction")
+            for _ in range(6):
+                assert_event_fields(receive_non_ping(stage), "reaction", emoji="🎉", name="Asha")
+        with connected_websocket(client, "queue") as other:
+            other.send_json({"type": "reaction", "data": {"emoji": "👏"}})
+            assert_event_fields(receive_non_ping(stage), "reaction", emoji="👏", name=None)

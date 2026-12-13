@@ -76,6 +76,7 @@ const fullscreenIcon = document.getElementById("fullscreen-icon");
 const qrOverlay = document.getElementById("stage-qr-overlay");
 const qrImage = document.getElementById("stage-qr-image");
 const stageMedia = document.querySelector(".stage-media");
+const stageReactions = document.getElementById("stage-reactions");
 const stageLobby = document.getElementById("stage-lobby");
 const stageLobbySnow = document.getElementById("stage-lobby-snow");
 const stageLobbyQr = document.getElementById("stage-lobby-qr");
@@ -1179,6 +1180,33 @@ function syncLobbyVisibility() {
     stageMedia?.classList.toggle("is-lobby", visible);
     // The lobby covers the idle loop video, so keep that loop silent.
     if (video) video.muted = visible;
+}
+
+const STAGE_REACTION_MAX_ACTIVE = 30;
+const STAGE_REACTION_DURATION_MS = 4200;
+
+function spawnStageReaction(emoji, name) {
+    if (!stageReactions || typeof emoji !== "string" || !emoji) return;
+    if (stageReactions.childElementCount >= STAGE_REACTION_MAX_ACTIVE) {
+        stageReactions.firstElementChild?.remove();
+    }
+    const bubble = document.createElement("div");
+    bubble.className = "stage-reaction";
+    bubble.style.right = `${2 + Math.random() * 10}%`;
+    bubble.style.setProperty("--drift", `${(Math.random() * 6 - 3).toFixed(2)}cqw`);
+    bubble.style.setProperty("--scale", (0.85 + Math.random() * 0.4).toFixed(2));
+    const glyph = document.createElement("span");
+    glyph.className = "stage-reaction__emoji";
+    glyph.textContent = emoji;
+    bubble.appendChild(glyph);
+    if (typeof name === "string" && name.trim()) {
+        const label = document.createElement("span");
+        label.className = "stage-reaction__name";
+        label.textContent = name.trim();
+        bubble.appendChild(label);
+    }
+    stageReactions.appendChild(bubble);
+    window.setTimeout(() => bubble.remove(), STAGE_REACTION_DURATION_MS);
 }
 
 function renderLobbyQueue(queue) {
@@ -2544,6 +2572,10 @@ function connectStageWebSocket(force = false) {
                     pausePrimary();
                 }
                 updatePlayPauseUi();
+                return;
+            }
+            if (messageType === "reaction") {
+                spawnStageReaction(message?.data?.emoji, message?.data?.name);
                 return;
             }
             if (messageType === "stage_state_update") {

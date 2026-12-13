@@ -2914,6 +2914,7 @@ function syncStageVocalsAvailability(queue) {
         stageRemoteLyricsOffsetMs = Number(playingItem?.lyrics_offset_ms) || 0;
     }
     stageRemoteLyricsAuto = Boolean(playingItem?.lyrics_auto);
+    updateReactionBar();
     stageRemoteVocalsAvailable = Boolean(playingItem && playingItem.vocals_path);
     if (!stageRemoteVocalsAvailable) {
         stageRemoteVocalsEnabled = false;
@@ -3728,3 +3729,29 @@ if (partyPrepPanel) {
         }
     });
 }
+
+
+const REACTION_CLIENT_COOLDOWN_MS = 350;
+let lastReactionSentAt = 0;
+
+function updateReactionBar() {
+    const bar = document.getElementById('reaction-bar');
+    if (!bar) return;
+    bar.classList.toggle('hidden', !stageRemoteHasPlayingItem);
+    document.body.classList.toggle('has-reaction-bar', stageRemoteHasPlayingItem);
+}
+
+document.getElementById('reaction-bar')?.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-reaction]');
+    if (!button) return;
+    const now = Date.now();
+    if (now - lastReactionSentAt < REACTION_CLIENT_COOLDOWN_MS) return;
+    const sent = queueWebSocket?.send({
+        type: 'reaction',
+        data: { emoji: button.dataset.reaction, name: getCurrentSingerName() },
+    });
+    if (!sent) return;
+    lastReactionSentAt = now;
+    button.classList.add('is-sent');
+    window.setTimeout(() => button.classList.remove('is-sent'), 160);
+});

@@ -930,5 +930,7 @@
   "stage.lobby_coming_up": "Coming up",
   "stage.lobby_empty": "No songs yet — be the first!",
   "stage.lobby_more": "+{count} more",
-  "stage.lobby_theme_toggle": "Toggle Christmas theme"
+  "stage.lobby_theme_toggle": "Toggle Christmas theme",
+  "queue.reactions": "Reactions",
+  "queue.send_reaction": "Send reaction"
 }

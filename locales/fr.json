@@ -930,5 +930,7 @@
   "stage.lobby_coming_up": "À suivre",
   "stage.lobby_empty": "Aucune chanson pour l'instant — soyez le premier !",
   "stage.lobby_more": "+{count} de plus",
-  "stage.lobby_theme_toggle": "Activer/désactiver le thème de Noël"
+  "stage.lobby_theme_toggle": "Activer/désactiver le thème de Noël",
+  "queue.reactions": "Réactions",
+  "queue.send_reaction": "Envoyer une réaction"
 }

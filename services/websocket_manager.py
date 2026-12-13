@@ -14,6 +14,9 @@ STAGE_PITCH_SEMITONES_LIMIT = 6
 STAGE_TEMPO_MIN = 0.75
 STAGE_TEMPO_MAX = 1.25
 LYRICS_OFFSET_LIMIT_MS = 10000
+REACTION_EMOJIS = frozenset({"👏", "❤️", "🎄", "🔥", "😂", "🎉"})
+REACTION_RATE_LIMIT = 6
+REACTION_RATE_WINDOW_SECONDS = 3.0
 
 
 class ConnectionManager:
@@ -280,6 +283,18 @@ class ConnectionManager:
                 "timestamp": self._timestamp(),
             },
             websocket,
+        )
+
+    async def broadcast_reaction(self, emoji: str, name: str | None) -> None:
+        """Show a guest emoji reaction on every connected stage display."""
+        targets = await self._get_connections_by_roles({"stage"})
+        await self._broadcast_to_connections(
+            {
+                "type": "reaction",
+                "data": {"emoji": emoji, "name": name},
+                "timestamp": self._timestamp(),
+            },
+            targets,
         )
 
     async def broadcast_stage_clock_subscribers_update(self):

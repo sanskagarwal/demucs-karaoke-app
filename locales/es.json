@@ -930,5 +930,7 @@
   "stage.lobby_coming_up": "Próximamente",
   "stage.lobby_empty": "Aún no hay canciones. ¡Sé el primero!",
   "stage.lobby_more": "+{count} más",
-  "stage.lobby_theme_toggle": "Alternar tema navideño"
+  "stage.lobby_theme_toggle": "Alternar tema navideño",
+  "queue.reactions": "Reacciones",
+  "queue.send_reaction": "Enviar reacción"
 }

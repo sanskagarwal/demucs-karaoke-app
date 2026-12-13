@@ -3,6 +3,8 @@ import asyncio
 import json
 import logging
 import math
+import time
+from collections import deque
 from typing import List
 from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSocketDisconnect
 from sqlalchemy.orm import Session
@@ -28,6 +30,9 @@ from services.auth_service import ADMIN_SESSION_COOKIE
 from services.queue_service import QueueService
 from services.websocket_manager import (
     LYRICS_OFFSET_LIMIT_MS,
+    REACTION_EMOJIS,
+    REACTION_RATE_LIMIT,
+    REACTION_RATE_WINDOW_SECONDS,
     STAGE_PITCH_SEMITONES_LIMIT,
     STAGE_TEMPO_MAX,
     STAGE_TEMPO_MIN,
@@ -444,7 +449,8 @@ def process_item(
 async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)):
     """WebSocket endpoint for real-time queue updates."""
     await manager.connect(websocket)
-    
+    reaction_times: deque[float] = deque()
+
     try:
         # Send initial connection confirmation
         await manager.send_personal_message(
@@ -614,6 +620,23 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
                         display_name=display_name,
                         tab_id=tab_id,
                     )
+                continue
+
+            if data.get("type") == "reaction":
+                payload = data.get("data")
+                emoji = payload.get("emoji") if isinstance(payload, dict) else None
+                if emoji not in REACTION_EMOJIS:
+                    await _send_ws_error(websocket, "Unsupported reaction")
+                    continue
+                now = time.monotonic()
+                while reaction_times and now - reaction_times[0] > REACTION_RATE_WINDOW_SECONDS:
+                    reaction_times.popleft()
+                if len(reaction_times) >= REACTION_RATE_LIMIT:
+                    continue
+                reaction_times.append(now)
+                await manager.broadcast_reaction(
+                    emoji, _normalize_presence_value(payload.get("name"), max_length=24)
+                )
                 continue
 
             if data.get("type") == "stage_command":

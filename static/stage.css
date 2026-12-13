@@ -1586,3 +1586,54 @@
         display: none;
     }
 }
+
+/* Guest emoji reactions floating up the right edge (above lobby, below controls). */
+.stage-reactions {
+    position: absolute;
+    inset: 0;
+    z-index: 27;
+    overflow: hidden;
+    pointer-events: none;
+}
+
+.stage-reaction {
+    position: absolute;
+    bottom: 6%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    animation: stage-reaction-rise 4.2s cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+}
+
+.stage-reaction__emoji {
+    font-size: max(2rem, 4.5cqw);
+    line-height: 1;
+    filter: drop-shadow(0 0.3cqw 0.6cqw rgb(0 0 0 / 0.45));
+}
+
+.stage-reaction__name {
+    margin-top: 0.3cqw;
+    max-width: 14cqw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    border-radius: 9999px;
+    background: rgb(0 0 0 / 0.55);
+    padding: 0.15cqw 0.7cqw;
+    font-size: max(0.65rem, 0.95cqw);
+    font-weight: 700;
+    color: #fff;
+}
+
+@keyframes stage-reaction-rise {
+    0% { opacity: 0; transform: translate3d(0, 0, 0) scale(calc(var(--scale, 1) * 0.4)); }
+    12% { opacity: 1; transform: translate3d(0, -6cqh, 0) scale(var(--scale, 1)); }
+    75% { opacity: 1; }
+    100% { opacity: 0; transform: translate3d(var(--drift, 0), -70cqh, 0) scale(var(--scale, 1)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .stage-reaction {
+        animation-duration: 2.5s;
+    }
+}
