@@ -921,5 +921,14 @@
   "stage.lyrics_offset_hint": "Shift lyrics timing for this song (saved)",
   "stage.lyrics_offset_earlier": "Show lyrics earlier",
   "stage.lyrics_offset_later": "Show lyrics later",
-  "stage.auto_lyrics": "Auto lyrics"
+  "stage.auto_lyrics": "Auto lyrics",
+  "stage.lobby_xmas_eyebrow": "Paraoke Christmas Party",
+  "stage.lobby_plain_eyebrow": "Paraoke",
+  "stage.lobby_xmas_title": "Merry Christmas! 🎄",
+  "stage.lobby_plain_title": "Let's sing!",
+  "stage.lobby_scan": "Scan with your phone to add a song",
+  "stage.lobby_coming_up": "Coming up",
+  "stage.lobby_empty": "No songs yet — be the first!",
+  "stage.lobby_more": "+{count} more",
+  "stage.lobby_theme_toggle": "Toggle Christmas theme"
 }

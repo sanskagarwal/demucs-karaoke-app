@@ -921,5 +921,14 @@
   "stage.lyrics_offset_hint": "調整本歌曲的歌詞時間（已儲存）",
   "stage.lyrics_offset_earlier": "歌詞提前",
   "stage.lyrics_offset_later": "歌詞延後",
-  "stage.auto_lyrics": "自動歌詞"
+  "stage.auto_lyrics": "自動歌詞",
+  "stage.lobby_xmas_eyebrow": "Paraoke 聖誕派對",
+  "stage.lobby_plain_eyebrow": "Paraoke",
+  "stage.lobby_xmas_title": "聖誕快樂！🎄",
+  "stage.lobby_plain_title": "一起唱吧！",
+  "stage.lobby_scan": "用手機掃碼點歌",
+  "stage.lobby_coming_up": "即將播放",
+  "stage.lobby_empty": "還沒有歌曲——來點第一首吧！",
+  "stage.lobby_more": "還有 {count} 首",
+  "stage.lobby_theme_toggle": "切換聖誕主題"
 }

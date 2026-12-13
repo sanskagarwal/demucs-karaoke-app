@@ -60,6 +60,35 @@
                 <div id="stage-lyrics-lines" class="stage-lyrics-lines"></div>
             </div>
 
+            <div id="stage-lobby" class="stage-lobby{% if current %} hidden{% endif %}" data-theme="xmas" aria-live="polite">
+                <div id="stage-lobby-snow" class="stage-lobby__snow" aria-hidden="true"></div>
+                <div class="stage-lobby__content">
+                    <div class="stage-lobby__join">
+                        <p class="stage-lobby__eyebrow">
+                            <span class="stage-lobby__xmas-only">{{ t('stage.lobby_xmas_eyebrow') }}</span>
+                            <span class="stage-lobby__plain-only">{{ t('stage.lobby_plain_eyebrow') }}</span>
+                        </p>
+                        <h1 class="stage-lobby__title">
+                            <span class="stage-lobby__xmas-only">{{ t('stage.lobby_xmas_title') }}</span>
+                            <span class="stage-lobby__plain-only">{{ t('stage.lobby_plain_title') }}</span>
+                        </h1>
+                        <div class="stage-lobby__qr-card">
+                            <img id="stage-lobby-qr" class="stage-lobby__qr" alt="{{ t('stage.queue_qr') }}" />
+                        </div>
+                        <p class="stage-lobby__scan">{{ t('stage.lobby_scan') }}</p>
+                        <p id="stage-lobby-url" class="stage-lobby__url"></p>
+                    </div>
+                    <div class="stage-lobby__queue">
+                        <h2 class="stage-lobby__queue-title">{{ t('stage.lobby_coming_up') }}</h2>
+                        <ol id="stage-lobby-queue" class="stage-lobby__queue-list"></ol>
+                    </div>
+                </div>
+                <button id="stage-lobby-theme-btn" type="button" class="stage-lobby__theme-btn" title="{{ t('stage.lobby_theme_toggle') }}" aria-label="{{ t('stage.lobby_theme_toggle') }}">
+                    <span class="stage-lobby__xmas-only" aria-hidden="true">🎄</span>
+                    <span class="stage-lobby__plain-only material-symbols-outlined" aria-hidden="true">auto_awesome</span>
+                </button>
+            </div>
+
             <div id="stage-upnext-toast" class="stage-upnext-toast pointer-events-none" aria-live="polite">
                 <p class="text-[11px] font-semibold uppercase tracking-[0.2em] text-on-surface-variant">{{ t('stage.up_next') }}</p>
                 <p id="stage-upnext-toast-title" class="truncate text-lg font-semibold text-on-surface"></p>
@@ -622,6 +651,9 @@ window.KaraokeStageConfig = {
     lobbyMediaUrl: {{ stage_lobby_media_url|public_url|tojson }},
     currentItem: {{ {
         "id": (current.id if current else None),
+        "media_id": (current.media_id if current else None),
+        "lyrics_offset_ms": (current.lyrics_offset_ms if current else 0),
+        "lyrics_auto": (current.lyrics_auto if current else False),
         "title": (current.title if current else None),
         "artist": (current.artist if current else None),
         "is_karaoke": (current.is_karaoke if current else False),

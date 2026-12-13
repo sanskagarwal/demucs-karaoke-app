@@ -1,7 +1,7 @@
 from .common import *
 import threading
 from html.parser import HTMLParser
-from routes.pages import auth_service, build_docs_url
+from routes.pages import _stage_qr_url, auth_service, build_docs_url
 from uvicorn import Config
 
 
@@ -438,6 +438,22 @@ def test_stage_page_renders_client_qr_controls(client):
     assert "return window.location.hostname;" not in stage_script
     assert b"SERVER_STAGE_QR_SIZE" not in response.content
     assert b"SERVER_STAGE_QR_POSITION" not in response.content
+
+def test_stage_qr_url_swaps_localhost_for_lan_address():
+    """A stage opened on localhost should advertise a QR URL phones can reach."""
+    from types import SimpleNamespace
+    from starlette.datastructures import URL
+
+    def fake_request(url):
+        return SimpleNamespace(url=URL(url))
+
+    with patch("routes.pages._lan_ip", return_value="192.168.1.50"):
+        assert _stage_qr_url(fake_request("http://localhost:8000/stage"), "") == "http://192.168.1.50:8000/queue"
+        assert _stage_qr_url(fake_request("http://localhost:8000/stage"), " https://k.test/queue ") == "https://k.test/queue"
+        assert _stage_qr_url(fake_request("http://10.0.0.5:8000/stage"), None) == ""
+    with patch("routes.pages._lan_ip", return_value=None):
+        assert _stage_qr_url(fake_request("http://127.0.0.1:8000/stage"), "") == ""
+
 
 def test_stage_page_renders_audio_mode_for_current_mp3(client, tmp_path):
     """Stage page should bootstrap audio-mode playback for current MP3 items."""

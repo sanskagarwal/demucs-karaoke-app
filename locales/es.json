@@ -921,5 +921,14 @@
   "stage.lyrics_offset_hint": "Ajusta el tiempo de la letra de esta canción (se guarda)",
   "stage.lyrics_offset_earlier": "Mostrar la letra antes",
   "stage.lyrics_offset_later": "Mostrar la letra después",
-  "stage.auto_lyrics": "Letra automática"
+  "stage.auto_lyrics": "Letra automática",
+  "stage.lobby_xmas_eyebrow": "Fiesta de Navidad Paraoke",
+  "stage.lobby_plain_eyebrow": "Paraoke",
+  "stage.lobby_xmas_title": "¡Feliz Navidad! 🎄",
+  "stage.lobby_plain_title": "¡A cantar!",
+  "stage.lobby_scan": "Escanea con tu teléfono para añadir una canción",
+  "stage.lobby_coming_up": "Próximamente",
+  "stage.lobby_empty": "Aún no hay canciones. ¡Sé el primero!",
+  "stage.lobby_more": "+{count} más",
+  "stage.lobby_theme_toggle": "Alternar tema navideño"
 }

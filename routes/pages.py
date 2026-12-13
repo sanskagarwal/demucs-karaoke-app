@@ -1,4 +1,5 @@
 """HTML page routes."""
+import socket
 import threading
 from pathlib import Path
 from urllib.parse import urlparse
@@ -344,6 +345,32 @@ async def queue_lyrics_page(request: Request, db: Session = Depends(get_db)):
     )
 
 
+LOCAL_HOSTNAMES = {"localhost", "127.0.0.1", "::1"}
+
+
+def _lan_ip() -> str | None:
+    """Best-effort LAN address of this machine (no packets are sent)."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.connect(("10.255.255.255", 1))
+            address = probe.getsockname()[0]
+    except OSError:
+        return None
+    return None if address.startswith("127.") else address
+
+
+def _stage_qr_url(request: Request, configured: str | None) -> str:
+    """Phones cannot open a localhost QR, so swap in the LAN address when the stage runs locally."""
+    configured = (configured or "").strip()
+    if configured or (request.url.hostname or "") not in LOCAL_HOSTNAMES:
+        return configured
+    address = _lan_ip()
+    if not address:
+        return ""
+    port = f":{request.url.port}" if request.url.port else ""
+    return f"{request.url.scheme}://{address}{port}{app_url('/queue')}"
+
+
 @router.get("/stage", response_class=HTMLResponse)
 async def stage_page(request: Request, db: Session = Depends(get_db)):
     """Presentation-first stage player page."""
@@ -360,7 +387,7 @@ async def stage_page(request: Request, db: Session = Depends(get_db)):
             "request": request,
             "current": current_item,
             "queue": queue_items,
-            "stage_qr_url": runtime_settings.stage_qr_url,
+            "stage_qr_url": _stage_qr_url(request, runtime_settings.stage_qr_url),
             "stage_lobby_media_url": lobby_media_url,
             "stage_vocals_volume_default": runtime_settings.stage_vocals_volume_default,
             "ws_heartbeat_interval_seconds": settings.ws_heartbeat_interval,

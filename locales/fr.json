@@ -921,5 +921,14 @@
   "stage.lyrics_offset_hint": "Décaler le timing des paroles pour cette chanson (enregistré)",
   "stage.lyrics_offset_earlier": "Afficher les paroles plus tôt",
   "stage.lyrics_offset_later": "Afficher les paroles plus tard",
-  "stage.auto_lyrics": "Paroles auto"
+  "stage.auto_lyrics": "Paroles auto",
+  "stage.lobby_xmas_eyebrow": "Fête de Noël Paraoke",
+  "stage.lobby_plain_eyebrow": "Paraoke",
+  "stage.lobby_xmas_title": "Joyeux Noël ! 🎄",
+  "stage.lobby_plain_title": "On chante !",
+  "stage.lobby_scan": "Scannez avec votre téléphone pour ajouter une chanson",
+  "stage.lobby_coming_up": "À suivre",
+  "stage.lobby_empty": "Aucune chanson pour l'instant — soyez le premier !",
+  "stage.lobby_more": "+{count} de plus",
+  "stage.lobby_theme_toggle": "Activer/désactiver le thème de Noël"
 }

@@ -76,6 +76,15 @@ const fullscreenIcon = document.getElementById("fullscreen-icon");
 const qrOverlay = document.getElementById("stage-qr-overlay");
 const qrImage = document.getElementById("stage-qr-image");
 const stageMedia = document.querySelector(".stage-media");
+const stageLobby = document.getElementById("stage-lobby");
+const stageLobbySnow = document.getElementById("stage-lobby-snow");
+const stageLobbyQr = document.getElementById("stage-lobby-qr");
+const stageLobbyUrl = document.getElementById("stage-lobby-url");
+const stageLobbyQueue = document.getElementById("stage-lobby-queue");
+const stageLobbyThemeBtn = document.getElementById("stage-lobby-theme-btn");
+const STAGE_LOBBY_THEME_STORAGE_KEY = "paraoke.stage.lobbyTheme";
+const STAGE_LOBBY_QUEUE_LIMIT = 6;
+const STAGE_LOBBY_SNOWFLAKES = 45;
 const stageControls = document.getElementById("stage-controls");
 const lyricsOverlay = document.getElementById("stage-lyrics-overlay");
 const cdgCanvas = document.getElementById("stage-cdg-canvas");
@@ -1112,6 +1121,90 @@ function updatePlaybackModeFlags(item) {
     if (skipBtn) {
         skipBtn.disabled = !hasCurrentQueueItem;
     }
+    syncLobbyVisibility();
+}
+
+function readLobbyTheme() {
+    try {
+        return window.localStorage?.getItem(STAGE_LOBBY_THEME_STORAGE_KEY) === "plain" ? "plain" : "xmas";
+    } catch {
+        return "xmas";
+    }
+}
+
+function applyLobbyTheme(theme) {
+    if (!stageLobby) return;
+    stageLobby.dataset.theme = theme;
+    try {
+        window.localStorage?.setItem(STAGE_LOBBY_THEME_STORAGE_KEY, theme);
+    } catch {
+        // Theme still applies for this session.
+    }
+    if (theme === "xmas") buildLobbySnow();
+}
+
+function buildLobbySnow() {
+    if (!stageLobbySnow || stageLobbySnow.childElementCount) return;
+    const fragment = document.createDocumentFragment();
+    for (let index = 0; index < STAGE_LOBBY_SNOWFLAKES; index += 1) {
+        const flake = document.createElement("span");
+        const size = 2 + Math.random() * 6;
+        flake.className = "stage-lobby__flake";
+        flake.style.left = `${Math.random() * 100}%`;
+        flake.style.width = `${size}px`;
+        flake.style.height = `${size}px`;
+        flake.style.opacity = String(0.35 + Math.random() * 0.55);
+        flake.style.animationDuration = `${9 + Math.random() * 12}s`;
+        flake.style.animationDelay = `${-Math.random() * 20}s`;
+        flake.style.setProperty("--sway", `${(Math.random() * 6 - 3).toFixed(2)}cqw`);
+        fragment.appendChild(flake);
+    }
+    stageLobbySnow.appendChild(fragment);
+}
+
+function updateLobbyQr() {
+    const target = resolveStageQrUrl();
+    if (stageLobbyQr) {
+        const params = new URLSearchParams({ data: target, size: "480" });
+        stageLobbyQr.src = `${QR_CODE_ENDPOINT}?${params.toString()}`;
+    }
+    if (stageLobbyUrl) {
+        stageLobbyUrl.textContent = target.replace(/^https?:\/\//, "");
+    }
+}
+
+function syncLobbyVisibility() {
+    const visible = !hasCurrentQueueItem;
+    stageLobby?.classList.toggle("hidden", !visible);
+    stageMedia?.classList.toggle("is-lobby", visible);
+    // The lobby covers the idle loop video, so keep that loop silent.
+    if (video) video.muted = visible;
+}
+
+function renderLobbyQueue(queue) {
+    if (!stageLobbyQueue) return;
+    const upcoming = queue.filter((item) => item.status !== "playing" && item.status !== "failed");
+    if (!upcoming.length) {
+        stageLobbyQueue.innerHTML = `<li class="stage-lobby__queue-empty">${escapeHtml(t("stage.lobby_empty"))}</li>`;
+        return;
+    }
+    const rows = upcoming.slice(0, STAGE_LOBBY_QUEUE_LIMIT).map((item, index) => {
+        const status = item.status === "ready" ? t("common.ready") : t("queue.processing_ai");
+        const meta = [item.requested_by_name, status].filter(Boolean).map((part) => escapeHtml(part)).join(" • ");
+        return `
+            <li class="stage-lobby__queue-item">
+                <span class="stage-lobby__queue-index">${index + 1}</span>
+                <div class="stage-lobby__queue-text">
+                    <p class="stage-lobby__queue-song">${escapeHtml(item.title || "")}</p>
+                    <p class="stage-lobby__queue-meta">${meta}</p>
+                </div>
+            </li>`;
+    });
+    const remaining = upcoming.length - STAGE_LOBBY_QUEUE_LIMIT;
+    if (remaining > 0) {
+        rows.push(`<li class="stage-lobby__queue-meta">${escapeHtml(t("stage.lobby_more", { count: remaining }))}</li>`);
+    }
+    stageLobbyQueue.innerHTML = rows.join("");
 }
 
 function setAudioSource(mediaElement, src) {
@@ -2117,6 +2210,7 @@ function updateUpNextToast(mediaElement) {
 
 function renderQueuePreview(queue) {
     stageQueueSnapshot = Array.isArray(queue) ? queue : [];
+    renderLobbyQueue(stageQueueSnapshot);
     if (!queuePreview || !upNextCount) return;
 
     const playing = queue.find((item) => item.status === "playing");
@@ -2999,6 +3093,12 @@ currentPrimaryKind = mediaKindFromItem(INITIAL_CURRENT_ITEM);
 currentPrimarySrc = INITIAL_CURRENT_ITEM?.media_path || STAGE_LOBBY_MEDIA_URL;
 currentItem = INITIAL_CURRENT_ITEM;
 updateLyricsOffsetUi();
+applyLobbyTheme(readLobbyTheme());
+updateLobbyQr();
+renderLobbyQueue([]);
+stageLobbyThemeBtn?.addEventListener("click", () => {
+    applyLobbyTheme(stageLobby?.dataset.theme === "xmas" ? "plain" : "xmas");
+});
 currentLyricsKind = INITIAL_CURRENT_ITEM?.lyrics_path ? lyricsKindFromPath(INITIAL_CURRENT_ITEM.lyrics_path) : null;
 currentLyricsSrc = INITIAL_CURRENT_ITEM?.lyrics_path || "";
 syncLyricsRendererVisibility();

@@ -390,7 +390,7 @@
   "vocalsync.preview": "Anteprima",
   "vocalsync.preview_failed": "Impossibile avviare l'anteprima.",
   "vocalsync.ready": "Pronto",
-    "vocalsync.request_failed": "Richiesta di sincronizzazione vocale non riuscita",
+  "vocalsync.request_failed": "Richiesta di sincronizzazione vocale non riuscita",
   "vocalsync.review_restored": "Ripristinata la revisione delle tracce vocali preparata.",
   "vocalsync.search_placeholder": "Cerca la traccia vocale originale",
   "vocalsync.short_title": "Aggiungi voce",
@@ -921,5 +921,14 @@
   "stage.lyrics_offset_hint": "Sposta il tempo del testo per questo brano (salvato)",
   "stage.lyrics_offset_earlier": "Mostra il testo prima",
   "stage.lyrics_offset_later": "Mostra il testo dopo",
-  "stage.auto_lyrics": "Testo automatico"
+  "stage.auto_lyrics": "Testo automatico",
+  "stage.lobby_xmas_eyebrow": "Festa di Natale Paraoke",
+  "stage.lobby_plain_eyebrow": "Paraoke",
+  "stage.lobby_xmas_title": "Buon Natale! 🎄",
+  "stage.lobby_plain_title": "Cantiamo!",
+  "stage.lobby_scan": "Scansiona con il telefono per aggiungere una canzone",
+  "stage.lobby_coming_up": "In arrivo",
+  "stage.lobby_empty": "Ancora nessuna canzone: sii il primo!",
+  "stage.lobby_more": "+{count} altre",
+  "stage.lobby_theme_toggle": "Attiva/disattiva tema natalizio"
 }

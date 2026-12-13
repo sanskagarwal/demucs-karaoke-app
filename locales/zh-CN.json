@@ -921,5 +921,14 @@
   "stage.lyrics_offset_hint": "调整本歌曲的歌词时间（已保存）",
   "stage.lyrics_offset_earlier": "歌词提前",
   "stage.lyrics_offset_later": "歌词延后",
-  "stage.auto_lyrics": "自动歌词"
+  "stage.auto_lyrics": "自动歌词",
+  "stage.lobby_xmas_eyebrow": "Paraoke 圣诞派对",
+  "stage.lobby_plain_eyebrow": "Paraoke",
+  "stage.lobby_xmas_title": "圣诞快乐！🎄",
+  "stage.lobby_plain_title": "一起唱吧！",
+  "stage.lobby_scan": "用手机扫码点歌",
+  "stage.lobby_coming_up": "即将播放",
+  "stage.lobby_empty": "还没有歌曲——来点第一首吧！",
+  "stage.lobby_more": "还有 {count} 首",
+  "stage.lobby_theme_toggle": "切换圣诞主题"
 }
