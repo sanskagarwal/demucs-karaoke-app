@@ -185,3 +185,46 @@ def test_lyrics_reference_waits_out_lrclib_cooldown_once(monkeypatch):
     reference = asyncio.run(PartyPrepService()._lyrics_reference("Channa Mereya"))
     assert reference.artist == "Arijit Singh"
     assert calls == ["Channa Mereya", "Channa Mereya"]
+
+
+def test_party_prep_waits_out_youtube_block_and_retries_same_song(db_session, tmp_path, monkeypatch):
+    from adapters.ytdlp import YouTubeBlock
+
+    payload = SimpleNamespace(lyrics="[00:01.00]Har ghadi badal rahi hai", is_synced=True)
+    service, started, _, _ = _prep_service(monkeypatch, tmp_path, lyrics_payload=payload)
+    block = YouTubeBlock()
+    monkeypatch.setattr(party_prep_module, "youtube_block", block)
+    monkeypatch.setattr(party_prep_module.asyncio, "sleep", _no_sleep)
+    blocked_error = "Download failed: ERROR: [youtube] vid12345678: Sign in to confirm you’re not a bot."
+
+    def start_blocked_then_ok(task_id):
+        started.append(task_id)
+        db = TestingSessionLocal()
+        task = db.query(ProcessingTask).filter(ProcessingTask.id == task_id).first()
+        if len(started) == 1:
+            task.status = ProcessingTaskStatus.FAILED.value
+            task.last_error_summary = blocked_error
+            block.note(blocked_error)
+            block._until = 0.0  # cooldown "passes" instantly in the test
+        else:
+            task.status = ProcessingTaskStatus.DONE.value
+        db.commit()
+        db.close()
+
+    monkeypatch.setattr(party_prep_module.task_execution_coordinator, "start", start_blocked_then_ok)
+
+    async def run():
+        service.start("Kal Ho Naa Ho")
+        await service._runner
+
+    asyncio.run(run())
+
+    assert len(started) == 2
+    assert service.items[0].status == "ready"
+
+
+_real_sleep = asyncio.sleep
+
+
+async def _no_sleep(_seconds):
+    await _real_sleep(0)

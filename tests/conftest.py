@@ -45,6 +45,16 @@ def fast_websocket_heartbeat():
 
 
 @pytest.fixture(autouse=True)
+def reset_youtube_block():
+    """A simulated YouTube block must not pause yt-dlp callers in later tests."""
+    from adapters.ytdlp import youtube_block
+
+    yield
+    youtube_block._until = 0.0
+    youtube_block._strikes = 0
+
+
+@pytest.fixture(autouse=True)
 def offline_metadata_inference(monkeypatch):
     """Never call real metadata providers from tests; opt in with fake providers.
 

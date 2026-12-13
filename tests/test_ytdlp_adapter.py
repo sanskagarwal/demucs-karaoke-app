@@ -755,6 +755,26 @@ def test_download_uses_browser_cookies_when_configured(monkeypatch, tmp_path):
     assert cmd[cmd.index("--cookies-from-browser") + 1] == "firefox"
 
 
+def test_download_stops_trying_fallbacks_when_youtube_blocks(monkeypatch, tmp_path):
+    from adapters.ytdlp import youtube_block
+
+    adapter = YtDlpAdapter(ytdlp_path="/bin/yt-dlp")
+    calls = []
+
+    def fake_run(cmd, check, capture_output, timeout):
+        calls.append(cmd)
+        raise subprocess.CalledProcessError(
+            1, cmd, stderr=b"ERROR: [youtube] abc: Sign in to confirm you\xe2\x80\x99re not a bot."
+        )
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    with pytest.raises(RuntimeError, match="not a bot"):
+        adapter.download_audio("blocked1234", tmp_path)
+
+    assert len(calls) == 1
+    assert youtube_block.remaining() > 14 * 60
+
+
 def test_get_video_info_parses_single_json(monkeypatch):
     """Single video info fetch should parse --dump-single-json response."""
     adapter = YtDlpAdapter(ytdlp_path="/bin/yt-dlp")

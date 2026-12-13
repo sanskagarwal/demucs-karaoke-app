@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
 import httpx
 
+from adapters.ytdlp import is_youtube_block_error, youtube_block
 from config import settings
 from database import SessionLocal
 from models import MediaItem, ProcessingTaskStatus
@@ -29,6 +31,7 @@ LRCLIB_WAIT_SECONDS = 5.0
 # Free-text search can be slow; prep runs in the background, so wait for it.
 LRCLIB_SEARCH_TIMEOUT = httpx.Timeout(10.0, connect=3.0)
 LRCLIB_MAX_COOLDOWN_WAIT = 35.0
+YOUTUBE_BLOCK_RETRIES = 3
 TERMINAL_TASK_STATUSES = {
     ProcessingTaskStatus.DONE.value,
     ProcessingTaskStatus.FAILED.value,
@@ -139,15 +142,32 @@ class PartyPrepService:
 
     async def _prepare_in_slot(self, item: PrepItem, slots: asyncio.Semaphore) -> None:
         try:
-            await self._prepare(item)
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:  # one bad song must not stop the batch
-            logger.exception("Party prep failed query=%r", item.query)
-            item.status = "failed"
-            item.detail = str(exc)[:200]
+            for attempt in range(YOUTUBE_BLOCK_RETRIES + 1):
+                await self._wait_for_youtube(item)
+                try:
+                    await self._prepare(item)
+                except asyncio.CancelledError:
+                    raise
+                except Exception as exc:  # one bad song must not stop the batch
+                    logger.exception("Party prep failed query=%r", item.query)
+                    item.status = "failed"
+                    item.detail = str(exc)[:200]
+                if item.status != "failed" or not is_youtube_block_error(item.detail):
+                    break
+                if attempt < YOUTUBE_BLOCK_RETRIES:
+                    # Not this song's fault: wait out the block and try it again.
+                    item.status = "pending"
         finally:
             slots.release()
+
+    @staticmethod
+    async def _wait_for_youtube(item: PrepItem) -> None:
+        while (remaining := youtube_block.remaining()) > 0:
+            item.status = "pending"
+            item.detail = f"YouTube asked us to slow down; resuming in {math.ceil(remaining / 60)} min"
+            await asyncio.sleep(min(remaining, 30.0))
+        if item.status == "pending":
+            item.detail = None
 
     async def _lyrics_reference(self, query: str) -> LyricsReference | None:
         for attempt in range(2):

@@ -16,6 +16,56 @@ logger = logging.getLogger(__name__)
 _DOWNLOAD_PROGRESS_RE = re.compile(r"\[download\]\s+(\d+(?:\.\d+)?)%")
 _STRUCTURED_PROGRESS_RE = re.compile(r"\[download\]\[karaoke-progress\]\s+(\d+(?:\.\d+)?)")
 _STREAM_DONE = object()
+_BLOCK_MARKERS = (
+    "confirm you're not a bot",
+    "confirm you’re not a bot",
+    "http error 429",
+    "too many requests",
+    "rate-limited by youtube",
+)
+BLOCK_COOLDOWN_SECONDS = (15 * 60, 30 * 60, 60 * 60)
+
+
+def is_youtube_block_error(error: str | None) -> bool:
+    text = (error or "").lower()
+    return any(marker in text for marker in _BLOCK_MARKERS)
+
+
+class YouTubeBlock:
+    """Shared back-off once YouTube asks us to slow down.
+
+    Every request made while flagged tends to extend the flag, so all yt-dlp
+    callers (downloads, prefetch, party prep) stop until the cooldown ends.
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._until = 0.0
+        self._strikes = 0
+
+    def note(self, error: str | None) -> bool:
+        """Start (or escalate) the cooldown when ``error`` is a YouTube block."""
+        if not is_youtube_block_error(error):
+            return False
+        with self._lock:
+            now = time.monotonic()
+            if now >= self._until:
+                wait = BLOCK_COOLDOWN_SECONDS[min(self._strikes, len(BLOCK_COOLDOWN_SECONDS) - 1)]
+                self._strikes += 1
+                self._until = now + wait
+                logger.warning("YouTube blocked yt-dlp; pausing YouTube requests for %s min", wait // 60)
+        return True
+
+    def remaining(self) -> float:
+        return max(0.0, self._until - time.monotonic())
+
+    def succeeded(self) -> None:
+        with self._lock:
+            if time.monotonic() >= self._until:
+                self._strikes = 0
+
+
+youtube_block = YouTubeBlock()
 
 
 class YtDlpAdapter:
@@ -147,6 +197,7 @@ class YtDlpAdapter:
             raise RuntimeError("YouTube search timed out. Please try again.")
         except subprocess.CalledProcessError as e:
             logger.error("YouTube search failed query=%r stderr=%s", query, e.stderr)
+            youtube_block.note(e.stderr)
             raise RuntimeError(f"YouTube search failed: {e.stderr[:200]}")
         except FileNotFoundError:
             logger.error("yt-dlp not found path=%s", self.ytdlp_path)
@@ -229,6 +280,8 @@ class YtDlpAdapter:
                 stderr = self._decode_stderr(e.stderr)
                 last_error = self._extract_relevant_error(stderr, e.returncode)
                 remaining = len(attempts) - (idx + 1)
+                if youtube_block.note(last_error):
+                    break
                 if remaining > 0 and "Requested format is not available" in last_error:
                     logger.info(
                         "Metadata fallback: format unavailable (client=%s), trying next strategy",
@@ -533,6 +586,7 @@ class YtDlpAdapter:
                     # strategy; preserve the exact command for investigation.
                     self._log_download_command_failure(cmd, last_error)
                     continue
+                youtube_block.succeeded()
                 logger.info(
                     "%s downloaded successfully: %s (format=%s, client=%s)",
                     media_type.capitalize(),
@@ -550,6 +604,9 @@ class YtDlpAdapter:
                 last_error = self._extract_relevant_error(stderr, e.returncode)
                 if not streaming_download:
                     self._log_download_command_failure(cmd, last_error)
+                if youtube_block.note(last_error):
+                    # Other formats/clients hit the same wall and only prolong the block.
+                    break
                 remaining = len(attempt_list) - (idx + 1)
                 if (
                     remaining > 0

@@ -14,6 +14,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
 
+from adapters.ytdlp import youtube_block
 from config import settings
 
 logger = logging.getLogger(__name__)
@@ -44,7 +45,7 @@ class DownloadPrefetcher:
 
     def prefetch(self, youtube_id: str) -> bool:
         """Start fetching in the background; returns False when already fetched or full."""
-        if not youtube_id or not settings.download_prefetch_enabled:
+        if not youtube_id or not settings.download_prefetch_enabled or youtube_block.remaining() > 0:
             return False
         with self._lock:
             if youtube_id in self._jobs:
