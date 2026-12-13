@@ -1,12 +1,15 @@
 """FFmpeg adapter for video/audio processing."""
 import asyncio
 import json
+import logging
 import math
 import subprocess
 import threading
 import time
 from pathlib import Path
 from config import settings
+
+logger = logging.getLogger(__name__)
 
 
 class FFmpegAdapter:
@@ -50,12 +53,76 @@ class FFmpegAdapter:
             "-map", "0:v:0",
             "-map", "1:a:0",
             "-shortest",
+            *self._faststart_args(output_path),
             "-y",
             str(output_path),
         ]
 
         self._run_command(cmd, cancel_event=cancel_event)
         return output_path
+
+    @staticmethod
+    def _faststart_args(output_path: Path) -> list[str]:
+        # Index (moov) up front lets browsers start playback without fetching the file tail first.
+        if Path(output_path).suffix.lower() in {".mp4", ".m4v", ".mov", ".m4a"}:
+            return ["-movflags", "+faststart"]
+        return []
+
+    @staticmethod
+    def needs_faststart(path: Path) -> bool:
+        """True when an MP4/MOV file stores its moov index after the media data."""
+        path = Path(path)
+        if path.suffix.lower() not in {".mp4", ".m4v", ".mov", ".m4a"} or not path.is_file():
+            return False
+        size = path.stat().st_size
+        try:
+            with path.open("rb") as handle:
+                position = 0
+                while position + 8 <= size:
+                    handle.seek(position)
+                    header = handle.read(16)
+                    if len(header) < 8:
+                        return False
+                    box_size = int.from_bytes(header[:4], "big")
+                    box_type = header[4:8]
+                    if box_size == 1 and len(header) >= 16:
+                        box_size = int.from_bytes(header[8:16], "big")
+                    elif box_size == 0:
+                        box_size = size - position
+                    if box_type == b"moov":
+                        return False
+                    if box_type == b"mdat":
+                        return True
+                    if box_size < 8:
+                        return False
+                    position += box_size
+        except OSError:
+            return False
+        return False
+
+    def ensure_faststart(self, path: Path) -> Path:
+        """Losslessly move the MP4 index to the front; leaves the file untouched on failure."""
+        path = Path(path)
+        if not self.needs_faststart(path):
+            return path
+        temp_path = path.with_name(f".{path.stem}.faststart{path.suffix}")
+        try:
+            self._run_command(
+                [
+                    self.ffmpeg_path,
+                    "-i", str(path),
+                    "-map", "0",
+                    "-c", "copy",
+                    "-movflags", "+faststart",
+                    "-y",
+                    str(temp_path),
+                ]
+            )
+            temp_path.replace(path)
+        except Exception as error:  # noqa: BLE001 - playback still works without faststart
+            logger.warning("faststart remux failed path=%s error=%s", path, error)
+            temp_path.unlink(missing_ok=True)
+        return path
 
     def transcode_cdg_to_mp4(
         self,

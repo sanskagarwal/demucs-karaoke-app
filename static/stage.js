@@ -1291,6 +1291,24 @@ function resetSyncStateForSourceSwap() {
     }
 }
 
+// Stop the old song and abort its downloads right away so the next song's requests are not
+// stuck behind them (browsers allow only ~6 connections per host).
+function releaseStageMediaForSwitch() {
+    resetSyncStateForSourceSwap();
+    [video, primaryAudio, vocalsAudio].forEach((mediaElement) => {
+        if (!mediaElement) return;
+        mediaElement.pause();
+        const source = mediaElement.querySelector("source");
+        if (source) {
+            source.removeAttribute("src");
+        } else {
+            mediaElement.removeAttribute("src");
+        }
+        mediaElement.load();
+    });
+    currentPrimarySrc = "";
+}
+
 async function applyCurrentPlaybackItem(item) {
     if (!video && !primaryAudio) return;
     const nextMediaSrc = item?.media_path || STAGE_LOBBY_MEDIA_URL;
@@ -1863,7 +1881,8 @@ async function runInitialMultitrackResync() {
         targetTime: primary.currentTime || 0,
         shouldPausePlayback: false,
         broadcast: false,
-        reloadMedia: true,
+        // Seek-align only; a failed attempt still retries with a full reload.
+        reloadMedia: false,
         reason: "initial-multitrack-start",
     });
     return true;
@@ -2587,6 +2606,9 @@ function connectStageWebSocket(force = false) {
                 return;
             }
             if (messageType === "current_item_changed") {
+                if ((message?.data?.id ?? null) !== currentItemId) {
+                    releaseStageMediaForSwitch();
+                }
                 await refreshStageState();
                 return;
             }

@@ -33,6 +33,7 @@ def test_combine_audio_video_uses_stream_copy(monkeypatch, tmp_path):
     assert cmd[cmd.index("-c:v") + 1] == "copy"
     assert "-c:a" in cmd
     assert cmd[cmd.index("-c:a") + 1] == "copy"
+    assert cmd[cmd.index("-movflags") + 1] == "+faststart"
 
 
 def test_combine_audio_video_uses_aac_when_requested(monkeypatch, tmp_path):
@@ -398,3 +399,36 @@ def test_lossless_trim_maps_all_streams_and_uses_copy(monkeypatch, tmp_path):
     assert "-c:v" not in cmd
     assert "-c:a" not in cmd
     assert cmd[cmd.index("-movflags") + 1] == "+faststart"
+
+
+def _mp4_boxes(*box_types: bytes) -> bytes:
+    return b"".join((16).to_bytes(4, "big") + box_type + b"\0" * 8 for box_type in box_types)
+
+
+def test_ensure_faststart_remuxes_only_when_moov_is_after_mdat(monkeypatch, tmp_path):
+    """Downloads with the index at the end get a lossless faststart remux in place."""
+    adapter = FFmpegAdapter(ffmpeg_path="/bin/ffmpeg")
+    commands = []
+
+    def fake_run(cmd, check, capture_output):
+        commands.append(cmd)
+        Path(cmd[-1]).write_bytes(_mp4_boxes(b"ftyp", b"moov", b"mdat"))
+        return subprocess.CompletedProcess(args=cmd, returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+
+    already_fast = tmp_path / "fast.mp4"
+    already_fast.write_bytes(_mp4_boxes(b"ftyp", b"moov", b"mdat"))
+    adapter.ensure_faststart(already_fast)
+    assert commands == []
+
+    slow = tmp_path / "slow.mp4"
+    slow.write_bytes(_mp4_boxes(b"ftyp", b"free", b"mdat", b"moov"))
+    assert adapter.needs_faststart(slow) is True
+
+    assert adapter.ensure_faststart(slow) == slow
+    assert len(commands) == 1
+    assert commands[0][commands[0].index("-c") + 1] == "copy"
+    assert commands[0][commands[0].index("-movflags") + 1] == "+faststart"
+    assert adapter.needs_faststart(slow) is False
+    assert sorted(path.name for path in tmp_path.iterdir()) == ["fast.mp4", "slow.mp4"]

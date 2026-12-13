@@ -262,6 +262,7 @@ class KaraokeService:
             media_stem,
             "media",
         )
+        video_path = await asyncio.to_thread(self.ffmpeg.ensure_faststart, video_path)
         await self._raise_if_canceled(cancel_event, task.id)
         await processing_task_service.set_stage(
             db,
@@ -812,6 +813,7 @@ class KaraokeService:
             media_stem,
             "media",
         )
+        video_path = await asyncio.to_thread(self.ffmpeg.ensure_faststart, video_path)
         await self._raise_if_canceled(cancel_event, task.id)
         downloaded_video_has_audio = self.ffmpeg.has_audio_stream(video_path)
         if not downloaded_video_has_audio:
