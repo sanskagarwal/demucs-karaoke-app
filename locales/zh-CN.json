@@ -932,5 +932,7 @@
   "stage.lobby_more": "还有 {count} 首",
   "stage.lobby_theme_toggle": "切换圣诞主题",
   "queue.reactions": "表情互动",
-  "queue.send_reaction": "发送表情"
+  "queue.send_reaction": "发送表情",
+  "stage.intro_next_up": "下一位",
+  "stage.intro_skip_hint": "点击立即开始"
 }

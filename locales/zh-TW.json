@@ -932,5 +932,7 @@
   "stage.lobby_more": "還有 {count} 首",
   "stage.lobby_theme_toggle": "切換聖誕主題",
   "queue.reactions": "表情互動",
-  "queue.send_reaction": "傳送表情"
+  "queue.send_reaction": "傳送表情",
+  "stage.intro_next_up": "下一位",
+  "stage.intro_skip_hint": "點擊立即開始"
 }

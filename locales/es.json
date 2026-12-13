@@ -932,5 +932,7 @@
   "stage.lobby_more": "+{count} más",
   "stage.lobby_theme_toggle": "Alternar tema navideño",
   "queue.reactions": "Reacciones",
-  "queue.send_reaction": "Enviar reacción"
+  "queue.send_reaction": "Enviar reacción",
+  "stage.intro_next_up": "A continuación",
+  "stage.intro_skip_hint": "Toca para empezar ya"
 }

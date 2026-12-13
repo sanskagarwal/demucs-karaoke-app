@@ -932,5 +932,7 @@
   "stage.lobby_more": "+{count} more",
   "stage.lobby_theme_toggle": "Toggle Christmas theme",
   "queue.reactions": "Reactions",
-  "queue.send_reaction": "Send reaction"
+  "queue.send_reaction": "Send reaction",
+  "stage.intro_next_up": "Next up",
+  "stage.intro_skip_hint": "Tap to start now"
 }

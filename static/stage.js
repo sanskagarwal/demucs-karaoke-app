@@ -77,15 +77,30 @@ const qrOverlay = document.getElementById("stage-qr-overlay");
 const qrImage = document.getElementById("stage-qr-image");
 const stageMedia = document.querySelector(".stage-media");
 const stageReactions = document.getElementById("stage-reactions");
+const stageIntro = document.getElementById("stage-intro");
+const stageIntroCard = document.getElementById("stage-intro-card");
+const stageIntroSinger = document.getElementById("stage-intro-singer");
+const stageIntroTitle = document.getElementById("stage-intro-title");
+const stageIntroArtist = document.getElementById("stage-intro-artist");
+const stageIntroCountdown = document.getElementById("stage-intro-countdown");
+const STAGE_INTRO_SECONDS = 5;
+let stageIntroArmed = false;
+let stageIntroFinish = null;
 const stageLobby = document.getElementById("stage-lobby");
 const stageLobbySnow = document.getElementById("stage-lobby-snow");
 const stageLobbyQr = document.getElementById("stage-lobby-qr");
 const stageLobbyUrl = document.getElementById("stage-lobby-url");
 const stageLobbyQueue = document.getElementById("stage-lobby-queue");
 const stageLobbyThemeBtn = document.getElementById("stage-lobby-theme-btn");
-const STAGE_LOBBY_THEME_STORAGE_KEY = "paraoke.stage.lobbyTheme";
+const STAGE_THEME_STORAGE_KEY = "paraoke.stage.theme";
 const STAGE_LOBBY_QUEUE_LIMIT = 6;
 const STAGE_LOBBY_SNOWFLAKES = 45;
+const STAGE_EDGE_SNOWFLAKES = 18;
+const stageSnow = document.getElementById("stage-snow");
+const stageThemeBtn = document.getElementById("stage-theme-btn");
+const stageNametag = document.getElementById("stage-nametag");
+const stageNametagSinger = document.getElementById("stage-nametag-singer");
+const stageNametagSong = document.getElementById("stage-nametag-song");
 const stageControls = document.getElementById("stage-controls");
 const lyricsOverlay = document.getElementById("stage-lyrics-overlay");
 const cdgCanvas = document.getElementById("stage-cdg-canvas");
@@ -1094,6 +1109,11 @@ function updateNowPlayingMeta(item) {
     if (!nowPlayingTitle || !nowPlayingArtist || !nowPlayingBadge) {
         return;
     }
+    stageNametag?.classList.toggle("hidden", !item?.id);
+    if (item?.id) {
+        if (stageNametagSinger) stageNametagSinger.textContent = item.requested_by_name || t("common.guest");
+        if (stageNametagSong) stageNametagSong.textContent = item.title || "";
+    }
     if (!item || !item.id) {
         nowPlayingTitle.textContent = t("stage.lobby_title");
         nowPlayingArtist.textContent = t("stage.lobby_artist");
@@ -1101,7 +1121,8 @@ function updateNowPlayingMeta(item) {
         return;
     }
     nowPlayingTitle.textContent = item.title || t("stage.lobby_title");
-    nowPlayingArtist.textContent = item.artist || t("stage.lobby_artist");
+    const artist = item.artist || t("stage.lobby_artist");
+    nowPlayingArtist.textContent = item.requested_by_name ? `${artist} · 🎤 ${item.requested_by_name}` : artist;
     const modeLabel = item.is_karaoke ? t("app.karaoke") : t("app.original");
     nowPlayingBadge.textContent = item.lyrics_auto ? `${modeLabel} · ${t("stage.auto_lyrics")}` : modeLabel;
 }
@@ -1125,23 +1146,53 @@ function updatePlaybackModeFlags(item) {
     syncLobbyVisibility();
 }
 
-function readLobbyTheme() {
+function readStageTheme() {
     try {
-        return window.localStorage?.getItem(STAGE_LOBBY_THEME_STORAGE_KEY) === "plain" ? "plain" : "xmas";
+        return window.localStorage?.getItem(STAGE_THEME_STORAGE_KEY) === "plain" ? "plain" : "xmas";
     } catch {
         return "xmas";
     }
 }
 
-function applyLobbyTheme(theme) {
+function applyStageTheme(theme) {
+    if (stageMedia) stageMedia.dataset.stageTheme = theme;
+    stageThemeBtn?.setAttribute("aria-pressed", String(theme === "xmas"));
     if (!stageLobby) return;
     stageLobby.dataset.theme = theme;
     try {
-        window.localStorage?.setItem(STAGE_LOBBY_THEME_STORAGE_KEY, theme);
+        window.localStorage?.setItem(STAGE_THEME_STORAGE_KEY, theme);
     } catch {
         // Theme still applies for this session.
     }
-    if (theme === "xmas") buildLobbySnow();
+    if (theme === "xmas") {
+        buildLobbySnow();
+        buildEdgeSnow();
+    }
+}
+
+function toggleStageTheme() {
+    applyStageTheme(stageMedia?.dataset.stageTheme === "xmas" ? "plain" : "xmas");
+}
+
+// Sparse flakes in the outer strips only, so they never cross the lyrics.
+function buildEdgeSnow() {
+    if (!stageSnow || stageSnow.childElementCount) return;
+    const fragment = document.createDocumentFragment();
+    for (let index = 0; index < STAGE_EDGE_SNOWFLAKES; index += 1) {
+        const flake = document.createElement("span");
+        const size = 2 + Math.random() * 4;
+        const strip = Math.random() * 10;
+        flake.className = "stage-lobby__flake";
+        flake.style.left = `${index % 2 === 0 ? strip : 90 + strip}%`;
+        flake.style.width = `${size}px`;
+        flake.style.height = `${size}px`;
+        flake.style.opacity = String(0.25 + Math.random() * 0.4);
+        flake.style.animationDuration = `${12 + Math.random() * 12}s`;
+        flake.style.animationDelay = `${-Math.random() * 24}s`;
+        flake.style.setProperty("--sway", `${(Math.random() * 2 - 1).toFixed(2)}cqw`);
+        fragment.appendChild(flake);
+    }
+    stageSnow.appendChild(fragment);
 }
 
 function buildLobbySnow() {
@@ -1180,6 +1231,43 @@ function syncLobbyVisibility() {
     stageMedia?.classList.toggle("is-lobby", visible);
     // The lobby covers the idle loop video, so keep that loop silent.
     if (video) video.muted = visible;
+}
+
+function finishSingerIntro() {
+    const finish = stageIntroFinish;
+    stageIntroFinish = null;
+    finish?.();
+}
+
+// Resolves when the countdown ends, the card is tapped, play is pressed, or another item takes over.
+function showSingerIntro(item) {
+    finishSingerIntro();
+    if (!stageIntro || !stageIntroArmed || !item?.id) {
+        return Promise.resolve();
+    }
+    if (stageIntroSinger) stageIntroSinger.textContent = item.requested_by_name || t("common.guest");
+    if (stageIntroTitle) stageIntroTitle.textContent = item.title || "";
+    if (stageIntroArtist) stageIntroArtist.textContent = item.artist || "";
+    let remaining = STAGE_INTRO_SECONDS;
+    if (stageIntroCountdown) stageIntroCountdown.textContent = String(remaining);
+    stageIntro.classList.remove("hidden");
+    stageMedia?.classList.add("is-intro");
+    return new Promise((resolve) => {
+        const timer = window.setInterval(() => {
+            remaining -= 1;
+            if (remaining <= 0) {
+                finishSingerIntro();
+            } else if (stageIntroCountdown) {
+                stageIntroCountdown.textContent = String(remaining);
+            }
+        }, 1000);
+        stageIntroFinish = () => {
+            window.clearInterval(timer);
+            stageIntro.classList.add("hidden");
+            stageMedia?.classList.remove("is-intro");
+            resolve();
+        };
+    });
 }
 
 const STAGE_REACTION_MAX_ACTIVE = 30;
@@ -1320,6 +1408,10 @@ async function applyCurrentPlaybackItem(item) {
     updateIosVocalsWarning();
     updateVocalsUi();
     await loadLyricsCues();
+    await showSingerIntro(item);
+    if (currentItemId !== nextItemId) {
+        return;
+    }
     try {
         await ensureAudioGraph();
         await playPrimary();
@@ -2517,6 +2609,10 @@ function connectStageWebSocket(force = false) {
             }
             if (messageType === "stage_control_command") {
                 const command = message?.data?.command;
+                if (command === "play" && stageIntroFinish) {
+                    finishSingerIntro();
+                    return;
+                }
                 if (command === "apply_lyrics_settings") {
                     await applyRemoteLyricsSettings(message?.data || {});
                     return;
@@ -3125,12 +3221,12 @@ currentPrimaryKind = mediaKindFromItem(INITIAL_CURRENT_ITEM);
 currentPrimarySrc = INITIAL_CURRENT_ITEM?.media_path || STAGE_LOBBY_MEDIA_URL;
 currentItem = INITIAL_CURRENT_ITEM;
 updateLyricsOffsetUi();
-applyLobbyTheme(readLobbyTheme());
+applyStageTheme(readStageTheme());
 updateLobbyQr();
 renderLobbyQueue([]);
-stageLobbyThemeBtn?.addEventListener("click", () => {
-    applyLobbyTheme(stageLobby?.dataset.theme === "xmas" ? "plain" : "xmas");
-});
+stageIntroCard?.addEventListener("click", () => finishSingerIntro());
+stageLobbyThemeBtn?.addEventListener("click", toggleStageTheme);
+stageThemeBtn?.addEventListener("click", toggleStageTheme);
 currentLyricsKind = INITIAL_CURRENT_ITEM?.lyrics_path ? lyricsKindFromPath(INITIAL_CURRENT_ITEM.lyrics_path) : null;
 currentLyricsSrc = INITIAL_CURRENT_ITEM?.lyrics_path || "";
 syncLyricsRendererVisibility();
@@ -3151,4 +3247,6 @@ updateNowPlayingMeta(INITIAL_CURRENT_ITEM);
 updatePlaybackModeFlags(INITIAL_CURRENT_ITEM);
 refreshStageState().catch((error) => {
     console.warn("Failed to refresh initial stage state:", error);
+}).finally(() => {
+    stageIntroArmed = true;
 });
