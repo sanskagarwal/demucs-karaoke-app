@@ -782,6 +782,8 @@ class KaraokeService:
         if not media_item.youtube_id:
             raise RuntimeError("Missing YouTube source for karaoke preparation")
 
+        # Read ORM attributes here: the downloads below run in worker threads.
+        youtube_id = media_item.youtube_id
         processing_dir = self._task_cache_dir("ytdlp", task.id)
         await processing_task_service.set_stage(
             db,
@@ -802,7 +804,7 @@ class KaraokeService:
         audio_download = asyncio.ensure_future(
             asyncio.to_thread(
                 lambda: self._download_audio_for_task(
-                    media_item.youtube_id,
+                    youtube_id,
                     audio_dir,
                     loop,
                     task.id,
@@ -824,7 +826,7 @@ class KaraokeService:
         try:
             video_path = await asyncio.to_thread(
                 lambda: self._download_video_for_task(
-                    media_item.youtube_id,
+                    youtube_id,
                     processing_dir,
                     loop,
                     task.id,

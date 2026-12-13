@@ -7,6 +7,7 @@ import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+from config import settings
 from database import SessionLocal
 from models import MediaItem, ProcessingTaskStatus
 from services.lyrics_service import LyricsService
@@ -67,7 +68,7 @@ def parse_duration_seconds(value: str | None) -> int | None:
 
 
 class PartyPrepService:
-    """Runs one song at a time so guests' own requests always have a free worker."""
+    """Keeps up to `processing_max_workers` songs in flight; guests' queued songs still run first."""
 
     def __init__(
         self,
@@ -111,17 +112,31 @@ class PartyPrepService:
         return self.snapshot()
 
     async def _run(self) -> None:
-        for item in self.items:
-            if item.status != "pending":
-                continue
-            try:
-                await self._prepare(item)
-            except asyncio.CancelledError:
-                raise
-            except Exception as exc:  # one bad song must not stop the batch
-                logger.exception("Party prep failed query=%r", item.query)
-                item.status = "failed"
-                item.detail = str(exc)[:200]
+        slots = asyncio.Semaphore(max(1, int(settings.processing_max_workers)))
+        running: list[asyncio.Task] = []
+        try:
+            for item in self.items:
+                if item.status != "pending":
+                    continue
+                await slots.acquire()
+                running.append(asyncio.create_task(self._prepare_in_slot(item, slots)))
+            await asyncio.gather(*running)
+        except asyncio.CancelledError:
+            for task in running:
+                task.cancel()
+            raise
+
+    async def _prepare_in_slot(self, item: PrepItem, slots: asyncio.Semaphore) -> None:
+        try:
+            await self._prepare(item)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # one bad song must not stop the batch
+            logger.exception("Party prep failed query=%r", item.query)
+            item.status = "failed"
+            item.detail = str(exc)[:200]
+        finally:
+            slots.release()
 
     async def _prepare(self, item: PrepItem) -> None:
         item.status = "searching"
