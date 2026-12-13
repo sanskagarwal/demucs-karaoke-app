@@ -3514,7 +3514,21 @@ searchInput.addEventListener('input', (e) => {
     }
 });
 
-const queueHistoryPanel = document.getElementById('queue-history-panel');
+const QUEUE_HISTORY_LIMIT = 5;
+
+// History API is newest-first with repeat plays; show each song once, oldest first.
+function uniquePlayedSongs(history, limit) {
+    const seen = new Set();
+    const unique = [];
+    for (const entry of Array.isArray(history) ? history : []) {
+        const key = entry.media_id != null ? `m${entry.media_id}` : `t${(entry.title || '').toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        unique.push(entry);
+        if (unique.length >= limit) break;
+    }
+    return unique.reverse();
+}
 const queueHistoryList = document.getElementById('queue-history-list');
 let queueHistoryRefreshTimer = null;
 
@@ -3530,11 +3544,13 @@ function renderPlayHistory(entries) {
     if (!queueHistoryList) {
         return;
     }
+    entries = uniquePlayedSongs(entries, QUEUE_HISTORY_LIMIT);
+    queueHistoryList.classList.toggle('hidden', !entries.length);
     if (!entries.length) {
-        queueHistoryList.innerHTML = `<p class="text-sm text-on-surface-variant">${escapeHtml(t('queue.recently_played_empty'))}</p>`;
+        queueHistoryList.innerHTML = '';
         return;
     }
-    queueHistoryList.innerHTML = entries.map((entry) => {
+    queueHistoryList.innerHTML = `<p class="queue-section-label">${escapeHtml(t('queue.recently_played'))}</p>` + entries.map((entry) => {
         const thumbnail = escapeHtml(appUrl(entry.thumbnail || '/static/karaoke-icon.png'));
         const details = [
             entry.requested_by_name,
@@ -3544,7 +3560,7 @@ function renderPlayHistory(entries) {
         const singAgain = entry.media_id
             ? `<button type="button" class="queue-history-sing-again inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-primary transition-colors hover:bg-primary/15 disabled:opacity-60" data-history-id="${entry.id}"><span class="material-symbols-outlined text-[16px]">replay</span>${escapeHtml(t('queue.sing_again'))}</button>`
             : '';
-        return `<article class="flex items-center gap-3 rounded-xl bg-surface-container px-3 py-2">
+        return `<article class="flex items-center gap-3 rounded-xl bg-surface-container px-3 py-2 opacity-70">
             <img src="${thumbnail}" alt="" class="h-10 w-10 shrink-0 rounded-lg object-cover" loading="lazy" decoding="async" />
             <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-bold text-on-surface">${escapeHtml(entry.title)}</p>
@@ -3616,11 +3632,6 @@ async function singHistoryEntryAgain(entry, button) {
     }
 }
 
-queueHistoryPanel?.addEventListener('toggle', () => {
-    if (queueHistoryPanel.open) {
-        refreshPlayHistory();
-    }
-});
 window.addEventListener('current_item_changed', schedulePlayHistoryRefresh);
 refreshPlayHistory();
 

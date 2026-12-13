@@ -106,6 +106,10 @@
         padding: 0.45rem 0.5rem;
     }
 
+    .stage-queue-row--played {
+        opacity: 0.55;
+    }
+
     .stage-queue-row img {
         width: 2.5rem;
         height: 2.5rem;

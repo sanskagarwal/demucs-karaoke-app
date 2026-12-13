@@ -2244,6 +2244,23 @@ function syncFullscreenState() {
 
 let stageQueueActionPending = false;
 let stageQueueSnapshot = [];
+let stageHistorySnapshot = [];
+let stageHistoryKey = null;
+const STAGE_HISTORY_LIMIT = 5;
+
+// History API is newest-first with repeat plays; show each song once, oldest first.
+function uniquePlayedSongs(history, limit) {
+    const seen = new Set();
+    const unique = [];
+    for (const entry of Array.isArray(history) ? history : []) {
+        const key = entry.media_id != null ? `m${entry.media_id}` : `t${(entry.title || "").toLowerCase()}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        unique.push(entry);
+        if (unique.length >= limit) break;
+    }
+    return unique.reverse();
+}
 const UPNEXT_TOAST_LEAD_SECONDS = 10;
 const upNextToast = document.getElementById("stage-upnext-toast");
 const upNextToastTitle = document.getElementById("stage-upnext-toast-title");
@@ -2275,6 +2292,13 @@ function renderQueuePreview(queue) {
     renderLobbyQueue(stageQueueSnapshot);
     if (!queuePreview || !upNextCount) return;
 
+    // Played songs only change when queue membership changes, so refetch on that alone.
+    const historyKey = stageQueueSnapshot.map((item) => `${item.id}:${item.status === "playing"}`).join(",");
+    if (historyKey !== stageHistoryKey) {
+        stageHistoryKey = historyKey;
+        refreshStageHistory();
+    }
+
     const playing = queue.find((item) => item.status === "playing");
     const upcoming = queue.filter((item) => item.status !== "playing");
     upNextCount.textContent = upcoming.length ? t("stage.queue_count", { count: upcoming.length }) : "";
@@ -2292,8 +2316,19 @@ function renderQueuePreview(queue) {
             ${sectionLabel(t("stage.up_next"))}`
         : sectionLabel(t("stage.up_next"));
 
+    const historyHtml = stageHistorySnapshot.length
+        ? sectionLabel(t("queue.recently_played")) + stageHistorySnapshot.map((item) => `
+            <div class="stage-queue-row stage-queue-row--played bg-surface-container-high">
+                <img src="${escapeHtml(window.KaraokeURLs.appUrl(item.thumbnail || "/static/karaoke-icon.png"))}" alt="" loading="lazy" decoding="async" />
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-medium text-on-surface">${escapeHtml(item.title)}</p>
+                    <p class="truncate text-[11px] text-on-surface-variant">${escapeHtml(item.requested_by_name || "")}</p>
+                </div>
+            </div>`).join("")
+        : "";
+
     if (upcoming.length === 0) {
-        queuePreview.innerHTML = `${playingHtml}<p class="text-sm text-on-surface-variant">${t("stage.no_upcoming")}</p>`;
+        queuePreview.innerHTML = `${historyHtml}${playingHtml}<p class="text-sm text-on-surface-variant">${t("stage.no_upcoming")}</p>`;
         return;
     }
 
@@ -2302,7 +2337,7 @@ function renderQueuePreview(queue) {
             <span class="material-symbols-outlined text-[18px]">${icon}</span>
         </button>`;
 
-    queuePreview.innerHTML = playingHtml + upcoming
+    queuePreview.innerHTML = historyHtml + playingHtml + upcoming
         .map((item, index) => {
             const thumbnail = escapeHtml(window.KaraokeURLs.appUrl(item.thumbnail || "/static/karaoke-icon.png"));
             const status = item.status === "ready"
@@ -2327,6 +2362,26 @@ function renderQueuePreview(queue) {
             </div>`;
         })
         .join("");
+}
+
+function scrollStageQueueToCurrent() {
+    const anchor = queuePreview?.querySelector(".stage-queue-row--playing")
+        || queuePreview?.querySelector(".stage-queue-row:not(.stage-queue-row--played)");
+    if (!anchor) return;
+    const offset = anchor.getBoundingClientRect().top - queuePreview.getBoundingClientRect().top;
+    queuePreview.scrollTop += offset - 28;
+}
+
+async function refreshStageHistory() {
+    try {
+        const response = await fetch(window.KaraokeURLs.appUrl("/api/queue/history"));
+        if (!response.ok) return;
+        stageHistorySnapshot = uniquePlayedSongs(await response.json(), STAGE_HISTORY_LIMIT);
+        renderQueuePreview(stageQueueSnapshot);
+        scrollStageQueueToCurrent();
+    } catch (error) {
+        console.warn("Stage history refresh failed:", error);
+    }
 }
 
 async function refreshQueuePreview() {

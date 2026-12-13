@@ -326,6 +326,7 @@
                     </div>
                 </div>
 
+                <div id="queue-history-list" class="hidden flex flex-col gap-2" aria-live="polite"></div>
                 <div id="queue-list" class="flex flex-col gap-2" aria-live="polite">
                     {% if queue %}
                     {% set upcoming = namespace(shown=false) %}
@@ -398,18 +399,6 @@
             {% endif %}
         </div>
             </div>
-            <details id="queue-history-panel" class="collapsible-panel group mt-4 rounded-xl bg-surface-container-low p-4">
-                <summary class="flex cursor-pointer list-none items-center justify-between gap-3">
-                    <span class="flex items-center gap-2 font-headline text-base font-bold text-on-surface">
-                        <span class="material-symbols-outlined text-lg text-on-surface-variant">history</span>
-                        {{ t('queue.recently_played') }}
-                    </span>
-                    <span class="material-symbols-outlined text-on-surface-variant transition-transform group-open:rotate-180">expand_more</span>
-                </summary>
-                <div id="queue-history-list" class="mt-3 flex flex-col gap-2" aria-live="polite">
-                    <p class="text-sm text-on-surface-variant">{{ t('queue.recently_played_empty') }}</p>
-                </div>
-            </details>
             {% if can_edit_queue %}
             <details id="party-prep-panel" class="collapsible-panel group mt-4 rounded-xl bg-surface-container-low p-4">
                 <summary class="flex cursor-pointer list-none items-center justify-between gap-3">
