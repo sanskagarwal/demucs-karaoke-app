@@ -2075,11 +2075,25 @@ function renderQueuePreview(queue) {
     stageQueueSnapshot = Array.isArray(queue) ? queue : [];
     if (!queuePreview || !upNextCount) return;
 
+    const playing = queue.find((item) => item.status === "playing");
     const upcoming = queue.filter((item) => item.status !== "playing");
     upNextCount.textContent = upcoming.length ? t("stage.queue_count", { count: upcoming.length }) : "";
 
+    const sectionLabel = (label) => `<p class="mt-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-on-surface-variant">${escapeHtml(label)}</p>`;
+    const playingHtml = playing
+        ? `${sectionLabel(t("stage.now_playing"))}
+            <div class="stage-queue-row stage-queue-row--playing bg-primary/10">
+                <img src="${escapeHtml(window.KaraokeURLs.appUrl(playing.thumbnail || "/static/karaoke-icon.png"))}" alt="" loading="lazy" decoding="async" />
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-bold text-primary">${escapeHtml(playing.title)}</p>
+                    <p class="truncate text-[11px] text-on-surface-variant">${escapeHtml(playing.requested_by_name || "")}</p>
+                </div>
+            </div>
+            ${sectionLabel(t("stage.up_next"))}`
+        : sectionLabel(t("stage.up_next"));
+
     if (upcoming.length === 0) {
-        queuePreview.innerHTML = `<p class="text-sm text-on-surface-variant">${t("stage.no_upcoming")}</p>`;
+        queuePreview.innerHTML = `${playingHtml}<p class="text-sm text-on-surface-variant">${t("stage.no_upcoming")}</p>`;
         return;
     }
 
@@ -2088,7 +2102,7 @@ function renderQueuePreview(queue) {
             <span class="material-symbols-outlined text-[18px]">${icon}</span>
         </button>`;
 
-    queuePreview.innerHTML = upcoming
+    queuePreview.innerHTML = playingHtml + upcoming
         .map((item, index) => {
             const thumbnail = escapeHtml(window.KaraokeURLs.appUrl(item.thumbnail || "/static/karaoke-icon.png"));
             const status = item.status === "ready"

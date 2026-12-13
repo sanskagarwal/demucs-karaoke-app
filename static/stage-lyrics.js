@@ -7,6 +7,12 @@
  */
 class StageLyricsController {
   static STORAGE_KEY = "karaoke_stage_lyrics_settings_v1";
+  // Around intros, instrumental breaks and outros: show lyrics this long before the
+  // next line starts, and keep them this long after the current line ends.
+  static LEAD_SECONDS = 3;
+  static HOLD_SECONDS = 1.5;
+  // Lines without an end time (plain LRC) count as this long.
+  static UNTIMED_LINE_SECONDS = 6;
   static GENERIC_FONT_FAMILIES = new Set([
     "serif",
     "sans-serif",
@@ -208,6 +214,12 @@ class StageLyricsController {
 
     this.currentTime = currentTime;
     const nextIndex = this.findActiveCueIndex(currentTime);
+    if (nextIndex !== null && this.isBetweenLines(currentTime, nextIndex)) {
+      if (this.activeCueIndex !== null) {
+        this.clear();
+      }
+      return;
+    }
     const nextWordIndex = nextIndex !== null && nextIndex >= 0
       ? this.findActiveWordIndex(this.cues[nextIndex], currentTime)
       : null;
@@ -286,6 +298,22 @@ class StageLyricsController {
       words: words.length === rawWords.length ? normalizedWords : [],
       countdown,
     };
+  }
+
+  isBetweenLines(currentTime, activeIndex) {
+    const next = this.cues[activeIndex + 1];
+    // A countdown cue is already the lead-in for the line after it.
+    const lead = next?.countdown ? 0 : StageLyricsController.LEAD_SECONDS;
+    if (next && next.time - currentTime <= lead) {
+      return false;
+    }
+    if (activeIndex < 0) {
+      return true;
+    }
+    const cue = this.cues[activeIndex];
+    const lastWordEnd = cue.words.length ? cue.words[cue.words.length - 1].end : null;
+    const end = cue.end ?? lastWordEnd ?? cue.time + StageLyricsController.UNTIMED_LINE_SECONDS;
+    return currentTime > end + StageLyricsController.HOLD_SECONDS;
   }
 
   findActiveCueIndex(currentTime) {
