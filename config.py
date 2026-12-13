@@ -126,6 +126,8 @@ class Settings(BaseSettings):
     ytdlp_path: str = "yt-dlp"
     ytdlp_deno_path: str = ""
     ytdlp_proxy_url: str = ""
+    # e.g. "chrome" or "safari": reuse a logged-in browser session when YouTube asks to confirm you're not a bot.
+    ytdlp_cookies_from_browser: str = ""
     # 1080p H.264 keeps downloads small and hardware-decodable on Apple Silicon.
     ytdlp_video_resolution: str = "1080"
     ytdlp_video_codec: str = "avc"

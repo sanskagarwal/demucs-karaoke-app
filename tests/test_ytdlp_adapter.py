@@ -738,6 +738,23 @@ def test_download_includes_proxy_when_configured(monkeypatch, tmp_path):
     assert "http://127.0.0.1:3128" in cmd
 
 
+def test_download_uses_browser_cookies_when_configured(monkeypatch, tmp_path):
+    adapter = YtDlpAdapter(ytdlp_path="/bin/yt-dlp")
+    (tmp_path / "cookiedl123.audio.m4a").write_bytes(b"audio")
+    monkeypatch.setattr(settings, "ytdlp_cookies_from_browser", "firefox")
+    captured = {}
+
+    def fake_run(cmd, check, capture_output, timeout):
+        captured["cmd"] = cmd
+        return subprocess.CompletedProcess(args=cmd, returncode=0)
+
+    monkeypatch.setattr(subprocess, "run", fake_run)
+    adapter.download_audio("cookiedl123", tmp_path)
+
+    cmd = captured["cmd"]
+    assert cmd[cmd.index("--cookies-from-browser") + 1] == "firefox"
+
+
 def test_get_video_info_parses_single_json(monkeypatch):
     """Single video info fetch should parse --dump-single-json response."""
     adapter = YtDlpAdapter(ytdlp_path="/bin/yt-dlp")

@@ -35,6 +35,11 @@ class YtDlpAdapter:
         return []
 
     @staticmethod
+    def _cookie_args() -> List[str]:
+        browser = (settings.ytdlp_cookies_from_browser or "").strip()
+        return ["--cookies-from-browser", browser] if browser else []
+
+    @staticmethod
     def _js_runtime_args() -> List[str]:
         """Build external JavaScript runtime arguments when configured."""
         deno_path = (settings.ytdlp_deno_path or "").strip()
@@ -125,6 +130,7 @@ class YtDlpAdapter:
         ]
         cmd.extend(self._js_runtime_args())
         cmd.extend(self._proxy_args())
+        cmd.extend(self._cookie_args())
 
         logger.info("Executing YouTube search query=%r max_results=%s", query, max_results)
         
@@ -205,6 +211,7 @@ class YtDlpAdapter:
                 cmd[2:2] = ["--extractor-args", f"youtube:player_client={client}"]
             cmd.extend(self._js_runtime_args())
             cmd.extend(self._proxy_args())
+            cmd.extend(self._cookie_args())
             try:
                 result = subprocess.run(
                     cmd,
@@ -496,6 +503,7 @@ class YtDlpAdapter:
             cmd.extend(resolution_args)
             cmd.extend(self._js_runtime_args())
             cmd.extend(self._proxy_args())
+            cmd.extend(self._cookie_args())
             streaming_download = bool(
                 progress_callback or log_callback or cancel_event is not None
             )
