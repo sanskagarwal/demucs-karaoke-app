@@ -18,7 +18,12 @@ from services.lyrics_preset_service import (
 from services.processing_task_service import processing_task_service, task_execution_coordinator
 from services.auth_service import ADMIN_SESSION_COOKIE
 from services.queue_service import QueueService
-from services.websocket_manager import manager
+from services.websocket_manager import (
+    STAGE_PITCH_SEMITONES_LIMIT,
+    STAGE_TEMPO_MAX,
+    STAGE_TEMPO_MIN,
+    manager,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -608,7 +613,7 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
 
                 command = payload.get("command")
                 source = payload.get("source", "unknown")
-                if command not in {"play", "pause", "skip", "seek", "seek_relative", "resync", "set_vocals_enabled", "set_vocals_volume", "set_lyrics_enabled", "set_background_media_enabled", "apply_lyrics_settings"}:
+                if command not in {"play", "pause", "skip", "seek", "seek_relative", "resync", "set_vocals_enabled", "set_vocals_volume", "set_pitch", "set_tempo", "set_lyrics_enabled", "set_background_media_enabled", "apply_lyrics_settings"}:
                     await manager.send_personal_message(
                         {
                             "type": "error",
@@ -871,6 +876,33 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
                         )
                         continue
                     await manager.set_stage_vocals_volume(vocals_volume=volume, source=source)
+                elif command == "set_pitch":
+                    raw_semitones = payload.get("pitch_semitones")
+                    if (
+                        not isinstance(raw_semitones, int)
+                        or isinstance(raw_semitones, bool)
+                        or abs(raw_semitones) > STAGE_PITCH_SEMITONES_LIMIT
+                    ):
+                        await _send_ws_error(
+                            websocket,
+                            f"set_pitch requires integer pitch_semitones between -{STAGE_PITCH_SEMITONES_LIMIT} and {STAGE_PITCH_SEMITONES_LIMIT}",
+                        )
+                        continue
+                    await manager.set_stage_pitch_semitones(pitch_semitones=raw_semitones, source=source)
+                elif command == "set_tempo":
+                    raw_tempo = payload.get("tempo")
+                    if (
+                        not isinstance(raw_tempo, (int, float))
+                        or isinstance(raw_tempo, bool)
+                        or not math.isfinite(raw_tempo)
+                        or not STAGE_TEMPO_MIN <= raw_tempo <= STAGE_TEMPO_MAX
+                    ):
+                        await _send_ws_error(
+                            websocket,
+                            f"set_tempo requires tempo between {STAGE_TEMPO_MIN} and {STAGE_TEMPO_MAX}",
+                        )
+                        continue
+                    await manager.set_stage_tempo(tempo=float(raw_tempo), source=source)
                 elif command == "set_lyrics_enabled":
                     lyrics_enabled = payload.get("lyrics_enabled")
                     if not isinstance(lyrics_enabled, bool):

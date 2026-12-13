@@ -60,6 +60,17 @@ const stageRemoteVocalsToggleBtn = document.getElementById('stage-remote-vocals-
 const stageRemoteVocalsToggleIcon = document.getElementById('stage-remote-vocals-toggle-icon');
 const stageRemoteVocalsVolumeSlider = document.getElementById('stage-remote-vocals-volume-slider');
 const stageRemoteVocalsVolumeLabel = document.getElementById('stage-remote-vocals-volume-label');
+const stageRemoteKeyTempoControl = document.getElementById('stage-remote-keytempo-control');
+const stageRemoteKeyDownBtn = document.getElementById('stage-remote-key-down-btn');
+const stageRemoteKeyUpBtn = document.getElementById('stage-remote-key-up-btn');
+const stageRemoteKeyValue = document.getElementById('stage-remote-key-value');
+const stageRemoteTempoDownBtn = document.getElementById('stage-remote-tempo-down-btn');
+const stageRemoteTempoUpBtn = document.getElementById('stage-remote-tempo-up-btn');
+const stageRemoteTempoValue = document.getElementById('stage-remote-tempo-value');
+const STAGE_PITCH_SEMITONES_LIMIT = 6;
+const STAGE_TEMPO_MIN = 0.75;
+const STAGE_TEMPO_MAX = 1.25;
+const STAGE_TEMPO_STEP = 0.05;
 const queueConfigModal = document.getElementById('queue-config-modal');
 const queueConfigModalBackdrop = document.getElementById('queue-config-modal-backdrop');
 const queueConfigCloseBtn = document.getElementById('queue-config-close-btn');
@@ -106,6 +117,9 @@ const KARAOKE_TITLE_HINT_RE = /\b(karaoke|ktv|sing[-\s]?along|off[-\s]?vocal|no[
 const LYRICS_TITLE_HINT_RE = /\b(lyrics?|lyric\s+video|with\s+lyrics)\b/i;
 let stageRemotePaused = false;
 let stageRemoteLyricsEnabled = true;
+let stageRemoteHasPlayingItem = false;
+let stageRemotePitchSemitones = 0;
+let stageRemoteTempo = 1.0;
 let stageRemoteLyricsBackgroundEnabled = true;
 let stageRemoteLyricsAvailable = false;
 let stageRemoteCanControl = isAdminUser;
@@ -2561,7 +2575,52 @@ function updateStageRemoteVocalsUi() {
         stageRemoteVocalsVolumeLabel.classList.toggle('text-secondary', stageRemoteVocalsEnabled && volume > 0);
         stageRemoteVocalsVolumeLabel.classList.toggle('text-on-surface-variant', !stageRemoteVocalsEnabled || volume === 0);
     }
+    updateStageRemoteKeyTempoUi();
 }
+
+function updateStageRemoteKeyTempoUi() {
+    const isDisabled = !stageRemoteCanControl || !stageRemoteHasPlayingItem || !(queueWebSocket && queueWebSocket.isConnected);
+    stageRemoteKeyTempoControl?.classList.toggle('opacity-70', isDisabled);
+    if (stageRemoteKeyValue) {
+        stageRemoteKeyValue.textContent = stageRemotePitchSemitones > 0 ? `+${stageRemotePitchSemitones}` : String(stageRemotePitchSemitones);
+    }
+    if (stageRemoteTempoValue) {
+        stageRemoteTempoValue.textContent = `${stageRemoteTempo.toFixed(2)}x`;
+    }
+    if (stageRemoteKeyDownBtn) stageRemoteKeyDownBtn.disabled = isDisabled || stageRemotePitchSemitones <= -STAGE_PITCH_SEMITONES_LIMIT;
+    if (stageRemoteKeyUpBtn) stageRemoteKeyUpBtn.disabled = isDisabled || stageRemotePitchSemitones >= STAGE_PITCH_SEMITONES_LIMIT;
+    if (stageRemoteTempoDownBtn) stageRemoteTempoDownBtn.disabled = isDisabled || stageRemoteTempo <= STAGE_TEMPO_MIN + 1e-6;
+    if (stageRemoteTempoUpBtn) stageRemoteTempoUpBtn.disabled = isDisabled || stageRemoteTempo >= STAGE_TEMPO_MAX - 1e-6;
+}
+
+function sendStageKeyTempoCommand(command, payload) {
+    if (!queueWebSocket || !stageRemoteCanControl) {
+        return;
+    }
+    const sent = queueWebSocket.send({
+        type: 'stage_command',
+        data: { command, source: 'queue', ...payload },
+        timestamp: Date.now(),
+    });
+    if (!sent) {
+        alert(t('queue.stage_offline'));
+    }
+}
+
+stageRemoteKeyDownBtn?.addEventListener('click', () => {
+    sendStageKeyTempoCommand('set_pitch', { pitch_semitones: Math.max(-STAGE_PITCH_SEMITONES_LIMIT, stageRemotePitchSemitones - 1) });
+});
+stageRemoteKeyUpBtn?.addEventListener('click', () => {
+    sendStageKeyTempoCommand('set_pitch', { pitch_semitones: Math.min(STAGE_PITCH_SEMITONES_LIMIT, stageRemotePitchSemitones + 1) });
+});
+stageRemoteTempoDownBtn?.addEventListener('click', () => {
+    const next = Math.round((stageRemoteTempo - STAGE_TEMPO_STEP) * 100) / 100;
+    sendStageKeyTempoCommand('set_tempo', { tempo: Math.max(STAGE_TEMPO_MIN, next) });
+});
+stageRemoteTempoUpBtn?.addEventListener('click', () => {
+    const next = Math.round((stageRemoteTempo + STAGE_TEMPO_STEP) * 100) / 100;
+    sendStageKeyTempoCommand('set_tempo', { tempo: Math.min(STAGE_TEMPO_MAX, next) });
+});
 
 function setStageRemoteLyricsStatus(message) {
     if (stageRemoteLyricsSettingsStatus) {
@@ -2804,6 +2863,7 @@ function syncStageControlAvailability(queue) {
 
 function syncStageVocalsAvailability(queue) {
     const playingItem = Array.isArray(queue) ? queue.find((item) => item.status === 'playing') : null;
+    stageRemoteHasPlayingItem = Boolean(playingItem);
     stageRemoteVocalsAvailable = Boolean(playingItem && playingItem.vocals_path);
     if (!stageRemoteVocalsAvailable) {
         stageRemoteVocalsEnabled = false;
@@ -3295,6 +3355,14 @@ window.addEventListener('stage_state_update', (event) => {
     const lyricsEnabled = event.detail?.lyrics_enabled;
     if (typeof lyricsEnabled === 'boolean') {
         stageRemoteLyricsEnabled = lyricsEnabled;
+    }
+    const pitchSemitones = event.detail?.pitch_semitones;
+    if (Number.isInteger(pitchSemitones)) {
+        stageRemotePitchSemitones = pitchSemitones;
+    }
+    const tempo = event.detail?.tempo;
+    if (typeof tempo === 'number' && Number.isFinite(tempo)) {
+        stageRemoteTempo = tempo;
     }
     updateStageRemoteVocalsUi();
     updateStageRemoteLyricsUi();

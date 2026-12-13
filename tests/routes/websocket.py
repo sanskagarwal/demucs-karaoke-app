@@ -60,6 +60,8 @@ def reset_stage_state():
         "vocals_volume": settings.stage_vocals_volume_default,
         "lyrics_enabled": True,
         "current_time": 0.0,
+        "pitch_semitones": 0,
+        "tempo": 1.0,
     }
 
 
@@ -1203,6 +1205,38 @@ def test_websocket_stage_command_controls_and_validation(client):
     current_payload = current.json()
     assert current_payload is not None
     assert current_payload["id"] == second["id"]
+
+
+def test_websocket_stage_key_and_tempo_commands(client):
+    """Key/tempo commands broadcast validated state and reset when the song changes."""
+    authenticate_admin_client(client)
+    reset_stage_state()
+    with connected_websocket(client, "queue") as sender:
+        with connected_websocket(client, "queue") as receiver:
+            sender.send_json(
+                {"type": "stage_command", "data": {"command": "set_pitch", "source": "queue", "pitch_semitones": -2}}
+            )
+            assert_event_fields(receive_non_ping(receiver), "stage_state_update", pitch_semitones=-2, tempo=1.0)
+
+            sender.send_json({"type": "stage_command", "data": {"command": "set_tempo", "source": "queue", "tempo": 0.9}})
+            assert_event_fields(receive_non_ping(receiver), "stage_state_update", pitch_semitones=-2, tempo=0.9)
+
+    for payload, detail in (
+        ({"command": "set_pitch", "pitch_semitones": 7}, "set_pitch requires integer pitch_semitones between -6 and 6"),
+        ({"command": "set_pitch", "pitch_semitones": 1.5}, "set_pitch requires integer pitch_semitones between -6 and 6"),
+        ({"command": "set_tempo", "tempo": 2.0}, "set_tempo requires tempo between 0.75 and 1.25"),
+    ):
+        reset_stage_state()
+        with connected_websocket(client, "queue") as sender:
+            sender.send_json({"type": "stage_command", "data": {"source": "queue", **payload}})
+            assert_event_fields(receive_non_ping(sender), "error", detail=detail)
+
+    fresh_manager = type(manager)()
+    asyncio.run(fresh_manager.set_stage_pitch_semitones(3))
+    asyncio.run(fresh_manager.set_stage_tempo(1.1))
+    asyncio.run(fresh_manager.reset_stage_state())
+    state = fresh_manager.get_stage_state()
+    assert (state["pitch_semitones"], state["tempo"]) == (0, 1.0)
 
 
 def test_websocket_stage_time_update_broadcasts_only_to_lyrics_viewers(client):
