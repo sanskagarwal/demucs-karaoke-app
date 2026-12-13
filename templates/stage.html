@@ -61,11 +61,6 @@
             </div>
 
             <div id="stage-snow" class="stage-snow" aria-hidden="true"></div>
-            <div id="stage-nametag" class="stage-nametag hidden" aria-hidden="true">
-                <span class="stage-nametag__mic">🎤</span>
-                <span id="stage-nametag-singer" class="stage-nametag__singer"></span>
-                <span id="stage-nametag-song" class="stage-nametag__song"></span>
-            </div>
             <div id="stage-reactions" class="stage-reactions" aria-hidden="true"></div>
             <div id="stage-lobby" class="stage-lobby{% if current %} hidden{% endif %}" data-theme="xmas" aria-live="polite">
                 <div id="stage-lobby-snow" class="stage-lobby__snow" aria-hidden="true"></div>
@@ -93,17 +88,6 @@
                 <button id="stage-lobby-theme-btn" type="button" class="stage-lobby__theme-btn" title="{{ t('stage.lobby_theme_toggle') }}" aria-label="{{ t('stage.lobby_theme_toggle') }}">
                     <span class="stage-lobby__xmas-only" aria-hidden="true">🎄</span>
                     <span class="stage-lobby__plain-only material-symbols-outlined" aria-hidden="true">auto_awesome</span>
-                </button>
-            </div>
-
-            <div id="stage-intro" class="stage-intro hidden" aria-live="assertive">
-                <button id="stage-intro-card" type="button" class="stage-intro__card" title="{{ t('stage.intro_skip_hint') }}">
-                    <span class="stage-intro__eyebrow">{{ t('stage.intro_next_up') }}</span>
-                    <span class="stage-intro__singer"><span aria-hidden="true">🎤</span> <span id="stage-intro-singer"></span></span>
-                    <span id="stage-intro-title" class="stage-intro__title"></span>
-                    <span id="stage-intro-artist" class="stage-intro__artist"></span>
-                    <span id="stage-intro-countdown" class="stage-intro__countdown">5</span>
-                    <span class="stage-intro__hint">{{ t('stage.intro_skip_hint') }}</span>
                 </button>
             </div>
 

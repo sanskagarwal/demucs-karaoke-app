@@ -77,15 +77,6 @@ const qrOverlay = document.getElementById("stage-qr-overlay");
 const qrImage = document.getElementById("stage-qr-image");
 const stageMedia = document.querySelector(".stage-media");
 const stageReactions = document.getElementById("stage-reactions");
-const stageIntro = document.getElementById("stage-intro");
-const stageIntroCard = document.getElementById("stage-intro-card");
-const stageIntroSinger = document.getElementById("stage-intro-singer");
-const stageIntroTitle = document.getElementById("stage-intro-title");
-const stageIntroArtist = document.getElementById("stage-intro-artist");
-const stageIntroCountdown = document.getElementById("stage-intro-countdown");
-const STAGE_INTRO_SECONDS = 5;
-let stageIntroArmed = false;
-let stageIntroFinish = null;
 const stageLobby = document.getElementById("stage-lobby");
 const stageLobbySnow = document.getElementById("stage-lobby-snow");
 const stageLobbyQr = document.getElementById("stage-lobby-qr");
@@ -98,9 +89,6 @@ const STAGE_LOBBY_SNOWFLAKES = 45;
 const STAGE_EDGE_SNOWFLAKES = 18;
 const stageSnow = document.getElementById("stage-snow");
 const stageThemeBtn = document.getElementById("stage-theme-btn");
-const stageNametag = document.getElementById("stage-nametag");
-const stageNametagSinger = document.getElementById("stage-nametag-singer");
-const stageNametagSong = document.getElementById("stage-nametag-song");
 const stageControls = document.getElementById("stage-controls");
 const lyricsOverlay = document.getElementById("stage-lyrics-overlay");
 const cdgCanvas = document.getElementById("stage-cdg-canvas");
@@ -1109,11 +1097,6 @@ function updateNowPlayingMeta(item) {
     if (!nowPlayingTitle || !nowPlayingArtist || !nowPlayingBadge) {
         return;
     }
-    stageNametag?.classList.toggle("hidden", !item?.id);
-    if (item?.id) {
-        if (stageNametagSinger) stageNametagSinger.textContent = item.requested_by_name || t("common.guest");
-        if (stageNametagSong) stageNametagSong.textContent = item.title || "";
-    }
     if (!item || !item.id) {
         nowPlayingTitle.textContent = t("stage.lobby_title");
         nowPlayingArtist.textContent = t("stage.lobby_artist");
@@ -1231,43 +1214,6 @@ function syncLobbyVisibility() {
     stageMedia?.classList.toggle("is-lobby", visible);
     // The lobby covers the idle loop video, so keep that loop silent.
     if (video) video.muted = visible;
-}
-
-function finishSingerIntro() {
-    const finish = stageIntroFinish;
-    stageIntroFinish = null;
-    finish?.();
-}
-
-// Resolves when the countdown ends, the card is tapped, play is pressed, or another item takes over.
-function showSingerIntro(item) {
-    finishSingerIntro();
-    if (!stageIntro || !stageIntroArmed || !item?.id) {
-        return Promise.resolve();
-    }
-    if (stageIntroSinger) stageIntroSinger.textContent = item.requested_by_name || t("common.guest");
-    if (stageIntroTitle) stageIntroTitle.textContent = item.title || "";
-    if (stageIntroArtist) stageIntroArtist.textContent = item.artist || "";
-    let remaining = STAGE_INTRO_SECONDS;
-    if (stageIntroCountdown) stageIntroCountdown.textContent = String(remaining);
-    stageIntro.classList.remove("hidden");
-    stageMedia?.classList.add("is-intro");
-    return new Promise((resolve) => {
-        const timer = window.setInterval(() => {
-            remaining -= 1;
-            if (remaining <= 0) {
-                finishSingerIntro();
-            } else if (stageIntroCountdown) {
-                stageIntroCountdown.textContent = String(remaining);
-            }
-        }, 1000);
-        stageIntroFinish = () => {
-            window.clearInterval(timer);
-            stageIntro.classList.add("hidden");
-            stageMedia?.classList.remove("is-intro");
-            resolve();
-        };
-    });
 }
 
 const STAGE_REACTION_MAX_ACTIVE = 30;
@@ -1408,10 +1354,6 @@ async function applyCurrentPlaybackItem(item) {
     updateIosVocalsWarning();
     updateVocalsUi();
     await loadLyricsCues();
-    await showSingerIntro(item);
-    if (currentItemId !== nextItemId) {
-        return;
-    }
     try {
         await ensureAudioGraph();
         await playPrimary();
@@ -2609,10 +2551,6 @@ function connectStageWebSocket(force = false) {
             }
             if (messageType === "stage_control_command") {
                 const command = message?.data?.command;
-                if (command === "play" && stageIntroFinish) {
-                    finishSingerIntro();
-                    return;
-                }
                 if (command === "apply_lyrics_settings") {
                     await applyRemoteLyricsSettings(message?.data || {});
                     return;
@@ -3224,7 +3162,6 @@ updateLyricsOffsetUi();
 applyStageTheme(readStageTheme());
 updateLobbyQr();
 renderLobbyQueue([]);
-stageIntroCard?.addEventListener("click", () => finishSingerIntro());
 stageLobbyThemeBtn?.addEventListener("click", toggleStageTheme);
 stageThemeBtn?.addEventListener("click", toggleStageTheme);
 currentLyricsKind = INITIAL_CURRENT_ITEM?.lyrics_path ? lyricsKindFromPath(INITIAL_CURRENT_ITEM.lyrics_path) : null;
@@ -3247,6 +3184,4 @@ updateNowPlayingMeta(INITIAL_CURRENT_ITEM);
 updatePlaybackModeFlags(INITIAL_CURRENT_ITEM);
 refreshStageState().catch((error) => {
     console.warn("Failed to refresh initial stage state:", error);
-}).finally(() => {
-    stageIntroArmed = true;
 });

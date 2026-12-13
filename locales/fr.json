@@ -932,7 +932,5 @@
   "stage.lobby_more": "+{count} de plus",
   "stage.lobby_theme_toggle": "Activer/désactiver le thème de Noël",
   "queue.reactions": "Réactions",
-  "queue.send_reaction": "Envoyer une réaction",
-  "stage.intro_next_up": "À suivre",
-  "stage.intro_skip_hint": "Touchez pour commencer"
+  "queue.send_reaction": "Envoyer une réaction"
 }
