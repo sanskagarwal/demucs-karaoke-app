@@ -82,3 +82,6 @@ docs-site/site/
 
 # Lyrics e2e benchmark cache (scripts/lyrics_e2e_benchmark.py)
 /.cache/
+
+# Party launcher runtime files
+.party/

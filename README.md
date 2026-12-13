@@ -187,6 +187,18 @@ For more Demucs-related configuration, please refer to [Separation Backends](htt
 
 </details>
 
+### Party Mode (macOS, single machine)
+
+Run the app and the Demucs service (on the M1 GPU) in the background, without auto-reload,
+keeping the Mac awake; they keep running after the terminal closes:
+
+```bash
+./party.sh start     # prints the stage and phone URLs
+./party.sh status
+./party.sh logs
+./party.sh stop
+```
+
 ### Clients
 
 <details>
