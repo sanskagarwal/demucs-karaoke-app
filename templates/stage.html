@@ -499,6 +499,16 @@
                             />
                         </label>
                     </div>
+                    <div class="stage-keytempo-control rounded-full border border-white/10 bg-black/35 px-3 py-1.5" role="group" aria-label="{{ t('stage.key_tempo') }}">
+                        <span class="stage-keytempo-label">{{ t('stage.key') }}</span>
+                        <button id="stage-key-down-btn" type="button" class="stage-control-button stage-control-button--icon rounded-full bg-surface-container-high/75 text-xs font-semibold text-on-surface transition hover:bg-surface-container-highest disabled:cursor-not-allowed disabled:opacity-50" aria-label="{{ t('stage.key_down') }}" title="{{ t('stage.key_down') }}"><span class="material-symbols-outlined text-sm">remove</span></button>
+                        <span id="stage-key-value" class="stage-keytempo-value" aria-live="polite">0</span>
+                        <button id="stage-key-up-btn" type="button" class="stage-control-button stage-control-button--icon rounded-full bg-surface-container-high/75 text-xs font-semibold text-on-surface transition hover:bg-surface-container-highest disabled:cursor-not-allowed disabled:opacity-50" aria-label="{{ t('stage.key_up') }}" title="{{ t('stage.key_up') }}"><span class="material-symbols-outlined text-sm">add</span></button>
+                        <span class="stage-keytempo-label">{{ t('stage.tempo') }}</span>
+                        <button id="stage-tempo-down-btn" type="button" class="stage-control-button stage-control-button--icon rounded-full bg-surface-container-high/75 text-xs font-semibold text-on-surface transition hover:bg-surface-container-highest disabled:cursor-not-allowed disabled:opacity-50" aria-label="{{ t('stage.tempo_down') }}" title="{{ t('stage.tempo_down') }}"><span class="material-symbols-outlined text-sm">remove</span></button>
+                        <span id="stage-tempo-value" class="stage-keytempo-value" aria-live="polite">1.00x</span>
+                        <button id="stage-tempo-up-btn" type="button" class="stage-control-button stage-control-button--icon rounded-full bg-surface-container-high/75 text-xs font-semibold text-on-surface transition hover:bg-surface-container-highest disabled:cursor-not-allowed disabled:opacity-50" aria-label="{{ t('stage.tempo_up') }}" title="{{ t('stage.tempo_up') }}"><span class="material-symbols-outlined text-sm">add</span></button>
+                    </div>
                     <div class="stage-playbar">
                         <span id="stage-playbar-elapsed" class="stage-playbar-time">0:00</span>
                         <div class="stage-playbar-track">
@@ -597,6 +607,7 @@ window.KaraokeStageConfig = {
         "lyrics_path": (current.lyrics_path|public_url if current and current.lyrics_path else None),
     }|tojson }},
     vocalsVolumeDefault: {{ stage_vocals_volume_default | tojson }},
+    soundTouchProcessorUrl: {{ static_asset_url('/static/vendor/soundtouch/soundtouch-processor.js') | tojson }},
 };
 </script>
 <script src="{{ static_asset_url('/static/stage.js') }}"></script>

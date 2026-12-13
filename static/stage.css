@@ -142,6 +142,28 @@
         white-space: nowrap;
     }
 
+    .stage-keytempo-control {
+        display: flex;
+        align-items: center;
+        gap: 0.35rem;
+        flex: 0 0 auto;
+        color: rgba(255, 255, 255, 0.78);
+        font-size: 0.75rem;
+    }
+
+    .stage-keytempo-label {
+        margin-inline-start: 0.25rem;
+        white-space: nowrap;
+    }
+
+    .stage-keytempo-value {
+        min-width: 2.75rem;
+        text-align: center;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        color: #fff;
+    }
+
     .stage-vocals-volume-slider {
         width: 6rem;
         min-width: 0;
@@ -1119,6 +1141,11 @@
 
         .stage-control-cluster {
             display: contents;
+        }
+
+        .stage-keytempo-control {
+            grid-column: 1 / -1;
+            justify-content: center;
         }
 
         .stage-vocals-control {

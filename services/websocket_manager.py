@@ -10,6 +10,10 @@ from config import settings
 
 logger = logging.getLogger(__name__)
 
+STAGE_PITCH_SEMITONES_LIMIT = 6
+STAGE_TEMPO_MIN = 0.75
+STAGE_TEMPO_MAX = 1.25
+
 
 class ConnectionManager:
     """Manages WebSocket connections, queue events, and live queue presence."""
@@ -30,6 +34,8 @@ class ConnectionManager:
             "vocals_volume": settings.stage_vocals_volume_default,
             "lyrics_enabled": True,
             "current_time": 0.0,
+            "pitch_semitones": 0,
+            "tempo": 1.0,
         }
         self._sync_version = 0
         self._owner_loop: asyncio.AbstractEventLoop | None = None
@@ -654,6 +660,8 @@ class ConnectionManager:
                     "vocals_volume": state["vocals_volume"],
                     "lyrics_enabled": state["lyrics_enabled"],
                     "current_time": state["current_time"],
+                    "pitch_semitones": state["pitch_semitones"],
+                    "tempo": state["tempo"],
                     "source": source,
                 },
                 "timestamp": self._timestamp(),
@@ -732,10 +740,25 @@ class ConnectionManager:
         self._stage_state["lyrics_enabled"] = bool(lyrics_enabled)
         await self.broadcast_stage_state_update(source=source)
 
+    async def set_stage_pitch_semitones(self, pitch_semitones: int, source: str = "unknown"):
+        """Set the key shift in semitones and broadcast full stage state."""
+        clamped = max(-STAGE_PITCH_SEMITONES_LIMIT, min(STAGE_PITCH_SEMITONES_LIMIT, int(pitch_semitones)))
+        self._stage_state["pitch_semitones"] = clamped
+        await self.broadcast_stage_state_update(source=source)
+
+    async def set_stage_tempo(self, tempo: float, source: str = "unknown"):
+        """Set the playback tempo multiplier and broadcast full stage state."""
+        clamped = max(STAGE_TEMPO_MIN, min(STAGE_TEMPO_MAX, float(tempo)))
+        self._stage_state["tempo"] = round(clamped, 2)
+        await self.broadcast_stage_state_update(source=source)
+
     async def reset_stage_state(self, source: str = "unknown"):
         """Reset per-item playback state while preserving user mix preferences."""
         self._stage_state["is_paused"] = False
         self._stage_state["current_time"] = 0.0
+        # Key and tempo are chosen per song, so each new item starts at the original.
+        self._stage_state["pitch_semitones"] = 0
+        self._stage_state["tempo"] = 1.0
         await self.broadcast_stage_state_update(source=source)
 
     def get_connection_count(self) -> int:

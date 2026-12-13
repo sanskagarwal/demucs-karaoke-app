@@ -39,6 +39,12 @@ const vocalsToggleBtn = document.getElementById("stage-vocals-toggle-btn");
 const vocalsToggleIcon = document.getElementById("stage-vocals-toggle-icon");
 const vocalsToggleLabel = document.getElementById("stage-vocals-toggle-label");
 const vocalsVolumeSlider = document.getElementById("stage-vocals-volume-slider");
+const keyDownBtn = document.getElementById("stage-key-down-btn");
+const keyUpBtn = document.getElementById("stage-key-up-btn");
+const keyValueLabel = document.getElementById("stage-key-value");
+const tempoDownBtn = document.getElementById("stage-tempo-down-btn");
+const tempoUpBtn = document.getElementById("stage-tempo-up-btn");
+const tempoValueLabel = document.getElementById("stage-tempo-value");
 const skipBtn = document.getElementById("skip-btn");
 const forceResyncBtn = document.getElementById("force-resync-btn");
 const lyricsToggleBtn = document.getElementById("lyrics-toggle-btn");
@@ -465,7 +471,13 @@ let stageSocketLastPingAt = 0;
 let mixState = {
     vocals_enabled: true,
     vocals_volume: normalizedStageVocalsVolumeDefault,
+    pitch_semitones: 0,
+    tempo: 1.0,
 };
+const STAGE_PITCH_SEMITONES_LIMIT = 6;
+const STAGE_TEMPO_MIN = 0.75;
+const STAGE_TEMPO_MAX = 1.25;
+const STAGE_TEMPO_STEP = 0.05;
 let lyricsState = {
     enabled: true,
     available: false,
@@ -475,6 +487,11 @@ let vocalsPlaybackSupported = vocalsAvailable && !IOS_STAGE_BROWSER;
 let audioContext = null;
 let vocalsSourceNode = null;
 let vocalsGainNode = null;
+// Key shifting routes every playing element through one bus into a SoundTouch worklet.
+let mixBusNode = null;
+let soundTouchNode = null;
+let soundTouchModulePromise = null;
+const pitchSourceNodes = new WeakMap();
 let syncTimer = null;
 let suppressSeekBroadcast = false;
 let seekBroadcastUnlockTimer = null;
@@ -1225,12 +1242,106 @@ async function ensureAudioGraph() {
         vocalsSourceNode = audioContext.createMediaElementSource(vocalsAudio);
         vocalsGainNode = audioContext.createGain();
         vocalsSourceNode.connect(vocalsGainNode);
-        vocalsGainNode.connect(audioContext.destination);
+        vocalsGainNode.connect(mixBusNode || audioContext.destination);
     }
     if (audioContext.state === "suspended") {
         await audioContext.resume();
     }
     applyVocalsMix();
+}
+
+async function ensurePitchGraph() {
+    const processorUrl = window.KaraokeStageConfig?.soundTouchProcessorUrl;
+    if (!processorUrl || typeof AudioWorkletNode === "undefined") {
+        return false;
+    }
+    if (!audioContext) {
+        audioContext = new AudioContext();
+    }
+    if (audioContext.state === "suspended") {
+        await audioContext.resume().catch(() => {});
+    }
+    // Routing a media element through a suspended context would silence it, so wait for a user gesture.
+    if (audioContext.state !== "running") {
+        return false;
+    }
+    if (!soundTouchNode) {
+        soundTouchModulePromise = soundTouchModulePromise || audioContext.audioWorklet.addModule(processorUrl);
+        await soundTouchModulePromise;
+        mixBusNode = audioContext.createGain();
+        soundTouchNode = new AudioWorkletNode(audioContext, "soundtouch-processor", {
+            numberOfInputs: 1,
+            numberOfOutputs: 1,
+            outputChannelCount: [2],
+        });
+        soundTouchNode.connect(audioContext.destination);
+        if (vocalsGainNode) {
+            vocalsGainNode.disconnect();
+            vocalsGainNode.connect(mixBusNode);
+        }
+    }
+    const primary = getPrimaryPlayer();
+    if (primary && !pitchSourceNodes.has(primary)) {
+        const sourceNode = audioContext.createMediaElementSource(primary);
+        sourceNode.connect(mixBusNode);
+        pitchSourceNodes.set(primary, sourceNode);
+    }
+    return true;
+}
+
+function applyTempo() {
+    [video, primaryAudio, vocalsAudio].forEach((element) => {
+        if (!element) return;
+        element.preservesPitch = true;
+        element.defaultPlaybackRate = mixState.tempo;
+        element.playbackRate = mixState.tempo;
+    });
+}
+
+function applyPitch() {
+    if (!soundTouchNode || !mixBusNode) return;
+    soundTouchNode.parameters.get("pitchSemitones").value = mixState.pitch_semitones;
+    mixBusNode.disconnect();
+    // Bypass SoundTouch at the original key so playback is untouched.
+    mixBusNode.connect(mixState.pitch_semitones !== 0 ? soundTouchNode : audioContext.destination);
+}
+
+async function applyKeyAndTempo() {
+    applyTempo();
+    if (mixState.pitch_semitones !== 0 || soundTouchNode) {
+        try {
+            const ready = await ensurePitchGraph();
+            if (!ready && mixState.pitch_semitones !== 0) {
+                console.warn("Key change needs audio unlocked: tap play on the stage once.");
+            }
+        } catch (error) {
+            console.warn("Failed to enable key shifting:", error);
+        }
+    }
+    applyPitch();
+    updateKeyTempoUi();
+}
+
+function formatPitch(semitones) {
+    return semitones > 0 ? `+${semitones}` : String(semitones);
+}
+
+function updateKeyTempoUi() {
+    if (keyValueLabel) keyValueLabel.textContent = formatPitch(mixState.pitch_semitones);
+    if (tempoValueLabel) tempoValueLabel.textContent = `${mixState.tempo.toFixed(2)}x`;
+    if (keyDownBtn) keyDownBtn.disabled = mixState.pitch_semitones <= -STAGE_PITCH_SEMITONES_LIMIT;
+    if (keyUpBtn) keyUpBtn.disabled = mixState.pitch_semitones >= STAGE_PITCH_SEMITONES_LIMIT;
+    if (tempoDownBtn) tempoDownBtn.disabled = mixState.tempo <= STAGE_TEMPO_MIN + 1e-6;
+    if (tempoUpBtn) tempoUpBtn.disabled = mixState.tempo >= STAGE_TEMPO_MAX - 1e-6;
+}
+
+function requestKeyTempoChange(command, payload) {
+    const sent = sendStageCommand(command, payload);
+    if (!sent) {
+        if ("pitch_semitones" in payload) mixState.pitch_semitones = payload.pitch_semitones;
+        if ("tempo" in payload) mixState.tempo = payload.tempo;
+        applyKeyAndTempo();
+    }
 }
 
 function applyVocalsMix() {
@@ -1579,6 +1690,13 @@ function applyStageStateFromServer(data) {
     if (typeof data.vocals_volume === "number" && Number.isFinite(data.vocals_volume)) {
         mixState.vocals_volume = Math.max(0, Math.min(1, data.vocals_volume));
     }
+    if (Number.isInteger(data.pitch_semitones)) {
+        mixState.pitch_semitones = Math.max(-STAGE_PITCH_SEMITONES_LIMIT, Math.min(STAGE_PITCH_SEMITONES_LIMIT, data.pitch_semitones));
+    }
+    if (typeof data.tempo === "number" && Number.isFinite(data.tempo)) {
+        mixState.tempo = Math.max(STAGE_TEMPO_MIN, Math.min(STAGE_TEMPO_MAX, data.tempo));
+    }
+    applyKeyAndTempo();
     if (typeof data.current_time === "number" && Number.isFinite(data.current_time)) {
         updatePlaybarUi(data.current_time);
     } else {
@@ -2274,6 +2392,7 @@ function bindPrimaryMediaEvents(mediaElement) {
             return;
         }
         updatePlaybarUi(mediaElement.currentTime || 0);
+        applyKeyAndTempo();
     });
     mediaElement.addEventListener("durationchange", () => {
         if (mediaElement !== getPrimaryPlayer()) {
@@ -2385,6 +2504,21 @@ if (vocalsToggleBtn) {
         }
     });
 }
+
+keyDownBtn?.addEventListener("click", () => {
+    requestKeyTempoChange("set_pitch", { pitch_semitones: Math.max(-STAGE_PITCH_SEMITONES_LIMIT, mixState.pitch_semitones - 1) });
+});
+keyUpBtn?.addEventListener("click", () => {
+    requestKeyTempoChange("set_pitch", { pitch_semitones: Math.min(STAGE_PITCH_SEMITONES_LIMIT, mixState.pitch_semitones + 1) });
+});
+tempoDownBtn?.addEventListener("click", () => {
+    const next = Math.round((mixState.tempo - STAGE_TEMPO_STEP) * 100) / 100;
+    requestKeyTempoChange("set_tempo", { tempo: Math.max(STAGE_TEMPO_MIN, next) });
+});
+tempoUpBtn?.addEventListener("click", () => {
+    const next = Math.round((mixState.tempo + STAGE_TEMPO_STEP) * 100) / 100;
+    requestKeyTempoChange("set_tempo", { tempo: Math.min(STAGE_TEMPO_MAX, next) });
+});
 
 if (vocalsVolumeSlider) {
     vocalsVolumeSlider.addEventListener("input", async () => {

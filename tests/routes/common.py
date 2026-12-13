@@ -106,6 +106,8 @@ def client():
         "vocals_volume": canonical_stage_vocals_volume_default,
         "lyrics_enabled": True,
         "current_time": 0.0,
+        "pitch_semitones": 0,
+        "tempo": 1.0,
     }
     with patch("routes.media_library.task_execution_coordinator.start"):
         yield TestClient(app)
