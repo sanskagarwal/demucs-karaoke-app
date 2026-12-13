@@ -115,7 +115,6 @@ class StageLyricsController {
     this.backgroundImage = options.backgroundImage || null;
     this.backgroundVideo = options.backgroundVideo || null;
     this.inputs = options.inputs || {};
-    this.isFullscreenActive = options.isFullscreenActive || (() => false);
     this.onPanelVisibilityChange = options.onPanelVisibilityChange || (() => {});
     this.t = options.t || ((key) => key);
 
@@ -196,7 +195,7 @@ class StageLyricsController {
     if (!this.overlay) {
       return;
     }
-    this.overlay.classList.toggle("hidden", !visible || !this.isFullscreenActive());
+    this.overlay.classList.toggle("hidden", !visible);
   }
 
   updateForTime(currentTime) {
@@ -850,9 +849,9 @@ class StageLyricsController {
 
     this.overlay.style.setProperty("--stage-lyrics-font-family", fontFamily);
     this.overlay.style.setProperty("--stage-lyrics-font-weight", String(fontWeight));
-    this.overlay.style.setProperty("--stage-lyrics-size", `clamp(2.4rem, ${this.settings.sizeVw}vw, 6.8rem)`);
-    this.overlay.style.setProperty("--stage-lyrics-lines-width", `${this.settings.lineWidthPct}vw`);
-    this.overlay.style.setProperty("--stage-lyrics-line-gap", `clamp(0.2rem, ${this.settings.lineGapVw}vw, 2rem)`);
+    this.overlay.style.setProperty("--stage-lyrics-size", `clamp(1.2rem, ${this.settings.sizeVw}cqw, 6.8rem)`);
+    this.overlay.style.setProperty("--stage-lyrics-lines-width", `${this.settings.lineWidthPct}cqw`);
+    this.overlay.style.setProperty("--stage-lyrics-line-gap", `clamp(0.2rem, ${this.settings.lineGapVw}cqw, 2rem)`);
     this.overlay.style.setProperty("--stage-lyrics-line-scale", `${this.settings.neighborLineScalePct / 100}`);
     this.overlay.style.setProperty("--stage-lyrics-line-opacity", `${this.settings.neighborLineOpacityPct / 100}`);
     this.overlay.style.setProperty("--stage-lyrics-text-color", this.settings.textColor);

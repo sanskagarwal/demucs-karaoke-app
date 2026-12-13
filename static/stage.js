@@ -94,7 +94,6 @@ const stageLyrics = new window.StageLyricsController({
     backgroundLayer: document.getElementById("stage-lyrics-background"),
     backgroundImage: document.getElementById("stage-lyrics-background-image"),
     backgroundVideo: document.getElementById("stage-lyrics-background-video"),
-    isFullscreenActive,
     t,
     onPanelVisibilityChange: (visible) => {
         if (visible) {

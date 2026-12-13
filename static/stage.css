@@ -29,6 +29,11 @@
         padding-top: 0;
     }
 
+    /* Lyrics size against the stage box (cqw), so they fit the windowed stage and match vw in fullscreen. */
+    .stage-media {
+        container-type: inline-size;
+    }
+
     .stage-media:fullscreen,
     .stage-media:-webkit-full-screen {
         background: #000;
@@ -738,15 +743,15 @@
         pointer-events: none;
         display: flex;
         justify-content: center;
-        padding: 0 clamp(1rem, 4vw, 5rem);
+        padding: 0 clamp(1rem, 4cqw, 5rem);
         --stage-lyrics-font-family: "ZCOOL QingKe HuangYou", "Noto Sans SC", "Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", sans-serif;
-        --stage-lyrics-size: clamp(2.4rem, 5.6vw, 6.8rem);
+        --stage-lyrics-size: clamp(1.2rem, 5.6cqw, 6.8rem);
         --stage-lyrics-text-color: #fff8df;
         --stage-lyrics-active-color: #ffd84f;
         --stage-lyrics-outline-color: #050505;
         --stage-lyrics-outline-width: 7px;
         --stage-lyrics-font-weight: 900;
-        --stage-lyrics-line-gap: clamp(0.2rem, 0.8vw, 2rem);
+        --stage-lyrics-line-gap: clamp(0.2rem, 0.8cqw, 2rem);
     }
 
     .stage-lyrics-overlay--cdg {
@@ -837,10 +842,6 @@
         background: rgba(255, 255, 255, 0.12);
     }
 
-    .stage-media:not(.is-fullscreen) .stage-lyrics-overlay {
-        display: none !important;
-    }
-
     .stage-lyrics-background {
         position: absolute;
         inset: 0;
@@ -883,7 +884,7 @@
     }
 
     .stage-lyrics-lines {
-        width: min(var(--stage-lyrics-lines-width, 100vw), calc(100vw - (clamp(1rem, 4vw, 5rem) * 2)));
+        width: min(var(--stage-lyrics-lines-width, 100cqw), calc(100cqw - (clamp(1rem, 4cqw, 5rem) * 2)));
         max-width: none;
         display: grid;
         gap: var(--stage-lyrics-line-gap);
