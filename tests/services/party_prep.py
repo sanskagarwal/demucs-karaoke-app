@@ -5,9 +5,10 @@ from models import YouTubeSearchResult
 
 import services.party_prep_service as party_prep_module
 from services.party_prep_service import PartyPrepService, parse_song_lines
+from services.song_pick import find_lyrics_reference, pick_best
 
 
-def _prep_service(monkeypatch, tmp_path, *, lyrics_payload):
+def _prep_service(monkeypatch, tmp_path, *, lyrics_payload, lrclib_rows=(), search_results=None):
     media_root = tmp_path / "media"
     cache_root = tmp_path / "cache"
     media_root.mkdir()
@@ -16,6 +17,11 @@ def _prep_service(monkeypatch, tmp_path, *, lyrics_payload):
     monkeypatch.setattr(settings, "cache_path", cache_root)
     monkeypatch.setattr(party_prep_module, "SessionLocal", TestingSessionLocal)
     monkeypatch.setattr(party_prep_module, "TASK_POLL_SECONDS", 0)
+
+    async def fake_lrclib_search(query, **_kwargs):
+        return list(lrclib_rows)
+
+    monkeypatch.setattr(party_prep_module, "lrclib_client", SimpleNamespace(search=fake_lrclib_search))
 
     started = []
 
@@ -34,11 +40,10 @@ def _prep_service(monkeypatch, tmp_path, *, lyrics_payload):
         resolve_calls.append(kwargs)
         return lyrics_payload, SimpleNamespace(title="Kal Ho Naa Ho", artist="Sonu Nigam")
 
-    youtube = SimpleNamespace(
-        search=lambda query, **kwargs: [
-            YouTubeSearchResult(video_id="vid12345678", title="Kal Ho Naa Ho - Full Song", channel="T-Series", duration="5:21")
-        ]
-    )
+    results = search_results or [
+        YouTubeSearchResult(video_id="vid12345678", title="Kal Ho Naa Ho - Full Song", channel="T-Series", duration="5:21")
+    ]
+    youtube = SimpleNamespace(search=lambda query, **kwargs: results)
     service = PartyPrepService(
         youtube_service=youtube,
         lyrics_service=SimpleNamespace(resolve_lyrics_detailed=fake_resolve),
@@ -98,3 +103,85 @@ def test_party_prep_skips_songs_already_ready(db_session, tmp_path, monkeypatch)
     assert service.items[0].status == "skipped"
     assert started == []
     assert resolve_calls == []
+
+
+CHANNA_MEREYA_LRCLIB = [
+    {"trackName": "Channa Mereya", "artistName": "RJ", "duration": 291.0, "syncedLyrics": None},
+    {"trackName": "Channa Mereya", "artistName": "Ani Thapa", "duration": 149.0, "syncedLyrics": "[00:01.00]x"},
+    {"trackName": "Channa Mereya", "artistName": "Arijit Singh", "duration": 287.0, "syncedLyrics": "[00:01.00]x"},
+    {"trackName": "Channa Mereya  (Slowed)", "artistName": "Mirshad", "duration": 314.0, "syncedLyrics": None},
+    {
+        "trackName": 'Channa Mereya (From "Ae Dil Hai Mushkil")',
+        "artistName": "Pritam & Arijit Singh",
+        "duration": 289.0,
+        "syncedLyrics": "[00:01.00]x",
+    },
+]
+
+
+def test_lyrics_reference_uses_common_length_and_skips_variants():
+    reference = find_lyrics_reference("Channa Mereya", CHANNA_MEREYA_LRCLIB)
+    assert (reference.track, reference.artist, reference.duration) == ("Channa Mereya", "Arijit Singh", 287)
+
+    rows = [
+        {"trackName": "Ed Sheeran - Perfect [Official]", "artistName": "Ed Sheeran", "duration": 263.0},
+        {"trackName": "Kesariya", "artistName": "Kesariya", "duration": 268.0},
+    ]
+    assert find_lyrics_reference("Perfect Ed Sheeran", rows).track == "Perfect"
+    assert find_lyrics_reference("Kesariya", rows[1:]).artist is None
+    assert find_lyrics_reference("Shape of You", CHANNA_MEREYA_LRCLIB) is None
+
+
+def test_pick_prefers_full_length_over_cut_and_slowed_versions():
+    reference = find_lyrics_reference("Channa Mereya", CHANNA_MEREYA_LRCLIB)
+    results = [
+        YouTubeSearchResult(video_id="cut", title="Channa Mereya Full Video", channel="SonyMusicIndiaVEVO", duration="3:04"),
+        YouTubeSearchResult(video_id="slow", title="Channa Mereya (Slowed + Reverb)", channel="Lofi", duration="4:48"),
+        YouTubeSearchResult(video_id="full", title="Channa Mereya | Arijit Singh", channel="Sony Music India", duration="4:49"),
+    ]
+    parse = party_prep_module.parse_duration_seconds
+    assert pick_best(results, "Channa Mereya", reference, duration_of=parse).video_id == "full"
+    assert pick_best(results, "Channa Mereya", None, duration_of=parse).video_id == "cut"
+
+
+def test_party_prep_names_song_and_looks_up_lyrics_from_lrclib_reference(db_session, tmp_path, monkeypatch):
+    payload = SimpleNamespace(lyrics="[00:01.00]Achha chalta hoon", is_synced=True)
+    results = [
+        YouTubeSearchResult(video_id="vidchanna01", title="Channa Mereya | Arijit Singh", channel="Sony Music India", duration="4:49"),
+    ]
+    service, _, resolve_calls, _ = _prep_service(
+        monkeypatch,
+        tmp_path,
+        lyrics_payload=payload,
+        lrclib_rows=CHANNA_MEREYA_LRCLIB,
+        search_results=results,
+    )
+
+    async def run():
+        service.start("Channa Mereya")
+        await service._runner
+
+    asyncio.run(run())
+
+    assert resolve_calls == [
+        {"title": "Channa Mereya", "artist": "Arijit Singh", "infer": False, "duration": 289}
+    ]
+    media = db_session.query(MediaItem).filter(MediaItem.youtube_id == "vidchanna01").one()
+    assert (media.title, media.artist) == ("Channa Mereya", "Arijit Singh")
+
+
+def test_lyrics_reference_waits_out_lrclib_cooldown_once(monkeypatch):
+    from services.rate_limit import ProviderUnavailable
+
+    calls = []
+
+    async def flaky_search(query, **_kwargs):
+        calls.append(query)
+        if len(calls) == 1:
+            raise ProviderUnavailable("cooldown", retry_after=0.01)
+        return CHANNA_MEREYA_LRCLIB
+
+    monkeypatch.setattr(party_prep_module, "lrclib_client", SimpleNamespace(search=flaky_search))
+    reference = asyncio.run(PartyPrepService()._lyrics_reference("Channa Mereya"))
+    assert reference.artist == "Arijit Singh"
+    assert calls == ["Channa Mereya", "Channa Mereya"]

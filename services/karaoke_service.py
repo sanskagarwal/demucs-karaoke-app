@@ -16,9 +16,10 @@ from adapters.ffmpeg import FFmpegAdapter
 from config import settings
 from models import MediaItem, ProcessingTask, ProcessingTaskStatus, QueueItem
 from services.demucs_client import DemucsClient
+from services.download_prefetch import download_prefetcher
 from services.hinglish_service import romanize_devanagari
 from services.media_naming import build_media_stem
-from services.processing_task_service import processing_task_service
+from services.processing_task_service import processing_task_service, task_execution_coordinator
 from services.queue_service import QueueService
 from services.vocal_sync_service import VocalSyncService
 from services.youtube_service import YouTubeService
@@ -201,6 +202,7 @@ class KaraokeService:
                 queue_item_id=item.id,
                 cancel_event=cancel_event,
             )
+            self._prefetch_next_download(task.id)
             await self._process_karaoke(
                 db,
                 task,
@@ -334,6 +336,7 @@ class KaraokeService:
             existing_media_path=existing_media_path,
             cancel_event=cancel_event,
         )
+        self._prefetch_next_download(task.id)
         await self._process_karaoke(
             db,
             task,
@@ -391,6 +394,7 @@ class KaraokeService:
             existing_media_path=existing_media_path,
             cancel_event=cancel_event,
         )
+        self._prefetch_next_download(task.id)
         await self._process_karaoke(
             db,
             task,
@@ -801,21 +805,27 @@ class KaraokeService:
         # It uses its own folder so yt-dlp outputs can never collide.
         audio_dir = processing_dir / "audio"
         audio_dir.mkdir(parents=True, exist_ok=True)
-        audio_download = asyncio.ensure_future(
-            asyncio.to_thread(
-                lambda: self._download_audio_for_task(
-                    youtube_id,
-                    audio_dir,
-                    loop,
-                    task.id,
-                    queue_item_id,
-                    step_index=2,
-                    step_total=4,
-                    cancel_event=cancel_event,
-                    report_progress=False,
+        prefetched = await self._take_prefetched_download(youtube_id, processing_dir, task.id)
+        if prefetched is not None:
+            prefetched_video_path, prefetched_audio_path = prefetched
+            audio_download = loop.create_future()
+            audio_download.set_result(prefetched_audio_path)
+        else:
+            audio_download = asyncio.ensure_future(
+                asyncio.to_thread(
+                    lambda: self._download_audio_for_task(
+                        youtube_id,
+                        audio_dir,
+                        loop,
+                        task.id,
+                        queue_item_id,
+                        step_index=2,
+                        step_total=4,
+                        cancel_event=cancel_event,
+                        report_progress=False,
+                    )
                 )
             )
-        )
 
         async def settle_audio_download() -> None:
             try:
@@ -824,18 +834,21 @@ class KaraokeService:
                 pass
 
         try:
-            video_path = await asyncio.to_thread(
-                lambda: self._download_video_for_task(
-                    youtube_id,
-                    processing_dir,
-                    loop,
-                    task.id,
-                    queue_item_id,
-                    step_index=1,
-                    step_total=4,
-                    cancel_event=cancel_event,
+            if prefetched is not None:
+                video_path = prefetched_video_path
+            else:
+                video_path = await asyncio.to_thread(
+                    lambda: self._download_video_for_task(
+                        youtube_id,
+                        processing_dir,
+                        loop,
+                        task.id,
+                        queue_item_id,
+                        step_index=1,
+                        step_total=4,
+                        cancel_event=cancel_event,
+                    )
                 )
-            )
             await self._raise_if_canceled(cancel_event, task.id)
             video_path = await asyncio.to_thread(
                 self._rename_downloaded_file,
@@ -1186,6 +1199,39 @@ class KaraokeService:
             media_item.artist,
             fallback=fallback,
         )
+
+    @staticmethod
+    async def _take_prefetched_download(
+        youtube_id: str,
+        processing_dir: Path,
+        task_id: int,
+    ) -> tuple[Path, Path] | None:
+        job = download_prefetcher.claim(youtube_id)
+        if job is None:
+            return None
+        try:
+            video_path, audio_path = await asyncio.wrap_future(job)
+            adopted = await asyncio.to_thread(
+                download_prefetcher.adopt, video_path, audio_path, processing_dir
+            )
+        except Exception:
+            logger.warning(
+                "Prefetched download unusable; downloading again task_id=%s youtube_id=%s",
+                task_id,
+                youtube_id,
+                exc_info=True,
+            )
+            return None
+        logger.info("Using prefetched download task_id=%s youtube_id=%s", task_id, youtube_id)
+        return adopted
+
+    @staticmethod
+    def _prefetch_next_download(task_id: int) -> None:
+        """Fetch the next waiting song while this one is on the GPU."""
+        try:
+            task_execution_coordinator.mark_downloads_done(task_id)
+        except Exception:
+            logger.exception("Could not start next-song download prefetch")
 
     @staticmethod
     def _rename_downloaded_file(source_path: Path, media_stem: str, media_kind: str) -> Path:
@@ -1989,7 +2035,15 @@ class KaraokeService:
 
         return callback
 
-    def _download_video_for_task(
+    def _download_video_for_task(self, *args, **kwargs) -> Path:
+        with download_prefetcher.foreground_download():
+            return self._download_video_for_task_now(*args, **kwargs)
+
+    def _download_audio_for_task(self, *args, **kwargs) -> Path:
+        with download_prefetcher.foreground_download():
+            return self._download_audio_for_task_now(*args, **kwargs)
+
+    def _download_video_for_task_now(
         self,
         youtube_id: str,
         output_dir: Path,
@@ -2016,7 +2070,7 @@ class KaraokeService:
             return self.youtube_service.download_video(youtube_id, output_dir)
         return self.youtube_service.download_video(youtube_id, output_dir, cancel_event=cancel_event)
 
-    def _download_audio_for_task(
+    def _download_audio_for_task_now(
         self,
         youtube_id: str,
         output_dir: Path,

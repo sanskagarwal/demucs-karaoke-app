@@ -1146,6 +1146,8 @@ class TaskExecutionCoordinator:
         self._active_task_ids: set[int] = set()
         self._task_contexts: dict[int, dict[str, Any]] = {}
         self._waiting_task_ids: set[int] = set()
+        # Running tasks that may still be downloading; prefetches wait until this is empty.
+        self._fetching_task_ids: set[int] = set()
         self._lock = threading.Lock()
         self._executor: ThreadPoolExecutor | None = None
 
@@ -1168,6 +1170,20 @@ class TaskExecutionCoordinator:
             executor = self._ensure_executor_locked()
             # One runner per started task; each runner picks the best waiting task when a worker frees up.
             executor.submit(self._run_next_waiting)
+            must_wait = (
+                settings.download_prefetch_enabled
+                and len(self._active_task_ids) > self._max_workers
+                and not self._fetching_task_ids
+            )
+        if must_wait:
+            # Workers are busy (GPU-bound); fetch the next song's files in the meantime.
+            threading.Thread(target=self._prefetch_quietly, name="prefetch-next", daemon=True).start()
+
+    def _prefetch_quietly(self) -> None:
+        try:
+            self.prefetch_next_download()
+        except Exception:
+            logger.exception("Could not start next-song download prefetch")
 
     def _next_waiting_task_id(self, waiting: list[int]) -> int:
         db = SessionLocal()
@@ -1176,6 +1192,50 @@ class TaskExecutionCoordinator:
         except Exception:
             logger.exception("Could not order waiting processing tasks; falling back to submission order")
             return min(waiting)
+        finally:
+            db.close()
+
+    def mark_downloads_done(self, task_id: int) -> None:
+        """Called once a running task has its media; the network is free for the next song."""
+        with self._lock:
+            self._fetching_task_ids.discard(task_id)
+            idle = not self._fetching_task_ids
+        if idle and settings.download_prefetch_enabled:
+            self.prefetch_next_download()
+
+    def prefetch_next_download(self) -> None:
+        """Start downloading the next waiting song (network only; GPU work stays serial)."""
+        with self._lock:
+            waiting = list(self._waiting_task_ids)
+        if not waiting:
+            return
+        youtube_id = self._youtube_id_needing_download(self._next_waiting_task_id(waiting))
+        if youtube_id:
+            from services.download_prefetch import download_prefetcher
+
+            download_prefetcher.prefetch(youtube_id)
+
+    @staticmethod
+    def _youtube_id_needing_download(task_id: int) -> str | None:
+        from services.queue_service import QueueService
+
+        db = SessionLocal()
+        try:
+            task = db.get(ProcessingTask, task_id)
+            if task is None:
+                return None
+            media = None
+            if task.task_type == "queue_prepare" and task.target_queue_item_id:
+                item = db.get(QueueItem, task.target_queue_item_id)
+                media = item.media if item is not None else None
+            elif task.task_type == "media_prepare_youtube" and task.target_media_item_id:
+                media = db.get(MediaItem, task.target_media_item_id)
+            if media is None or not media.youtube_id:
+                return None
+            existing = QueueService._media_url_to_file(media.media_path) if media.media_path else None
+            if existing is not None and existing.exists():
+                return None
+            return media.youtube_id
         finally:
             db.close()
 
@@ -1190,6 +1250,7 @@ class TaskExecutionCoordinator:
                 if task_id not in self._waiting_task_ids:
                     continue
                 self._waiting_task_ids.discard(task_id)
+                self._fetching_task_ids.add(task_id)
             self._run_task(task_id)
             return
 
@@ -1226,6 +1287,7 @@ class TaskExecutionCoordinator:
             db.close()
             with self._lock:
                 self._active_task_ids.discard(task_id)
+                self._fetching_task_ids.discard(task_id)
                 self._task_contexts.pop(task_id, None)
 
     def cancel(self, task_id: int) -> bool:

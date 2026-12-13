@@ -70,6 +70,8 @@ class Settings(BaseSettings):
         validation_alias="KARAOKE_PROCESSING_MAX_WORKERS",
         ge=1,
     )
+    # Download the next waiting song while the current one is on the GPU (env only).
+    download_prefetch_enabled: bool = True
     max_upload_bytes: int = Field(
         default=2 * 1024 * 1024 * 1024,
         validation_alias="KARAOKE_MAX_UPLOAD_BYTES",

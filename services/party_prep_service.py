@@ -7,12 +7,16 @@ import logging
 from dataclasses import asdict, dataclass
 from pathlib import Path
 
+import httpx
+
 from config import settings
 from database import SessionLocal
 from models import MediaItem, ProcessingTaskStatus
+from services.lrclib_client import lrclib_client
 from services.lyrics_service import LyricsService
 from services.processing_task_service import processing_task_service, task_execution_coordinator
 from services.queue_service import QueueService
+from services.song_pick import LyricsReference, find_lyrics_reference, pick_best
 from services.youtube_service import YouTubeService
 
 logger = logging.getLogger(__name__)
@@ -20,6 +24,11 @@ logger = logging.getLogger(__name__)
 MAX_PREP_SONGS = 50
 MAX_QUERY_LENGTH = 200
 TASK_POLL_SECONDS = 3.0
+SEARCH_CANDIDATES = 8
+LRCLIB_WAIT_SECONDS = 5.0
+# Free-text search can be slow; prep runs in the background, so wait for it.
+LRCLIB_SEARCH_TIMEOUT = httpx.Timeout(10.0, connect=3.0)
+LRCLIB_MAX_COOLDOWN_WAIT = 35.0
 TERMINAL_TASK_STATUSES = {
     ProcessingTaskStatus.DONE.value,
     ProcessingTaskStatus.FAILED.value,
@@ -68,7 +77,9 @@ def parse_duration_seconds(value: str | None) -> int | None:
 
 
 class PartyPrepService:
-    """Keeps up to `processing_max_workers` songs in flight; guests' queued songs still run first."""
+    """Keeps one song more than `processing_max_workers` in flight, so the next song is
+    already searched and its download prefetched while the GPU works; guests' queued
+    songs still run first."""
 
     def __init__(
         self,
@@ -112,7 +123,7 @@ class PartyPrepService:
         return self.snapshot()
 
     async def _run(self) -> None:
-        slots = asyncio.Semaphore(max(1, int(settings.processing_max_workers)))
+        slots = asyncio.Semaphore(max(1, int(settings.processing_max_workers)) + 1)
         running: list[asyncio.Task] = []
         try:
             for item in self.items:
@@ -138,20 +149,57 @@ class PartyPrepService:
         finally:
             slots.release()
 
+    async def _lyrics_reference(self, query: str) -> LyricsReference | None:
+        for attempt in range(2):
+            try:
+                rows = await lrclib_client.search(
+                    query, wait_seconds=LRCLIB_WAIT_SECONDS, timeout=LRCLIB_SEARCH_TIMEOUT
+                )
+            except Exception as exc:
+                retry_after = getattr(exc, "retry_after", None) or self._lrclib_cooldown()
+                if attempt == 0 and retry_after and retry_after <= LRCLIB_MAX_COOLDOWN_WAIT:
+                    # A recent LRCLIB timeout/429 paused it; the lyrics lookup needs it too.
+                    await asyncio.sleep(retry_after)
+                    continue
+                logger.info("LRCLIB reference lookup skipped query=%r reason=%s", query, exc)
+                return None
+            return find_lyrics_reference(query, rows)
+        return None
+
+    @staticmethod
+    def _lrclib_cooldown() -> float:
+        health = getattr(lrclib_client, "health", None)
+        return health.cooldown_remaining() if health is not None else 0.0
+
     async def _prepare(self, item: PrepItem) -> None:
         item.status = "searching"
-        results = await asyncio.to_thread(
-            self.youtube_service.search,
-            item.query,
-            max_results=1,
-            source="youtube",
-            concurrent=False,
-        )
-        top = next((result for result in results if result.video_id), None)
+        reference_lookup = asyncio.ensure_future(self._lyrics_reference(item.query))
+        try:
+            results = await asyncio.to_thread(
+                self.youtube_service.search,
+                item.query,
+                max_results=SEARCH_CANDIDATES,
+                source="youtube",
+                concurrent=False,
+            )
+        except BaseException:
+            reference_lookup.cancel()
+            raise
+        reference = await reference_lookup
+        candidates = [result for result in results if result.video_id]
+        top = pick_best(candidates, item.query, reference, duration_of=parse_duration_seconds)
         if top is None:
             item.status = "failed"
             item.detail = "No YouTube result"
             return
+        logger.info(
+            "Party prep pick query=%r video=%s title=%r channel=%r reference=%s",
+            item.query,
+            top.video_id,
+            top.title,
+            top.channel,
+            reference,
+        )
         item.title = top.title
         item.youtube_id = top.video_id
 
@@ -164,16 +212,9 @@ class PartyPrepService:
                 item.detail = "Already in library"
                 return
 
-            payload, inferred = await self.lyrics_service.resolve_lyrics_detailed(
-                title=top.title,
-                youtube_title=top.title,
-                infer=True,
-                channel=top.channel,
-                duration=parse_duration_seconds(top.duration),
-            )
-            title = (inferred.title or top.title).strip() or top.title
+            payload, title, artist = await self._resolve_lyrics(top, reference)
             media_item = self.queue_service.upsert_youtube_media_item(
-                db, top.video_id, title=title, artist=inferred.artist
+                db, top.video_id, title=title, artist=artist
             )
             if payload is not None and payload.lyrics.strip():
                 self.queue_service.store_lyrics_sidecar(
@@ -204,6 +245,30 @@ class PartyPrepService:
                 item.detail = (task.last_error_summary if task else None) or "Processing failed"
         finally:
             db.close()
+
+    async def _resolve_lyrics(self, top, reference: LyricsReference | None):
+        """Return (lyrics payload, title, artist), preferring LRCLIB's clean names."""
+        duration = parse_duration_seconds(top.duration)
+        if reference is not None and reference.artist:
+            payload, _ = await self.lyrics_service.resolve_lyrics_detailed(
+                title=reference.track,
+                artist=reference.artist,
+                infer=False,
+                duration=duration,
+            )
+            if payload is not None and payload.lyrics.strip():
+                return payload, reference.track, reference.artist
+        payload, inferred = await self.lyrics_service.resolve_lyrics_detailed(
+            title=top.title,
+            youtube_title=top.title,
+            infer=True,
+            channel=top.channel,
+            duration=duration,
+        )
+        if reference is not None:
+            return payload, reference.track, reference.artist or inferred.artist
+        title = (inferred.title or top.title).strip() or top.title
+        return payload, title, inferred.artist
 
     @staticmethod
     async def _wait_for_task(db, task_id: int) -> str:

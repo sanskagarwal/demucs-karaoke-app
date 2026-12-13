@@ -75,8 +75,8 @@ start() {
     wait_for_http "http://127.0.0.1:$DEMUCS_PORT/health" "Demucs"
     wait_for_http "http://127.0.0.1:$APP_PORT/queue" "App"
 
-    # Keep the Mac (and display) awake for as long as the app runs.
-    nohup caffeinate -dis -w "$(cat "$RUN_DIR/app.pid")" >/dev/null 2>&1 &
+    # Keep the Mac awake while the app runs; the display may sleep (frees GPU for Demucs).
+    nohup caffeinate -is -w "$(cat "$RUN_DIR/app.pid")" >/dev/null 2>&1 &
     echo $! >"$RUN_DIR/caffeinate.pid"
 
     print_urls

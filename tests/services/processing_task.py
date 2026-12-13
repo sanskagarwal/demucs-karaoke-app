@@ -311,6 +311,60 @@ def test_prepare_karaoke_inputs_downloads_audio_when_fresh_video_has_no_audio(
     assert audio_path.exists()
 
 
+def test_prepare_karaoke_inputs_uses_prefetched_download(db_session, tmp_path, monkeypatch):
+    from services.download_prefetch import DownloadPrefetcher
+    import services.karaoke_service as karaoke_module
+
+    cache_root = tmp_path / "cache"
+    monkeypatch.setattr(settings, "media_path", tmp_path / "media")
+    monkeypatch.setattr(settings, "cache_path", cache_root)
+    monkeypatch.setattr(settings, "download_prefetch_enabled", True)
+
+    def fake_download(youtube_id, output_dir, suffix):
+        path = output_dir / f"{youtube_id}{suffix}"
+        path.write_bytes(suffix.encode())
+        return path
+
+    youtube = SimpleNamespace(
+        download_video=lambda youtube_id, output_dir: fake_download(youtube_id, output_dir, ".mp4"),
+        download_audio=lambda youtube_id, output_dir: fake_download(youtube_id, output_dir, ".audio.m4a"),
+    )
+    prefetcher = DownloadPrefetcher(youtube_service=youtube)
+    monkeypatch.setattr(karaoke_module, "download_prefetcher", prefetcher)
+    assert prefetcher.prefetch("prefetch123")
+
+    media = MediaItem(
+        youtube_id="prefetch123", title="Next Song", file_stem="next-song", media_path="/media/next-song.mp4", missing=True
+    )
+    db_session.add(media)
+    db_session.commit()
+    task = ProcessingTask(
+        task_type="media_prepare_youtube",
+        source_kind="youtube",
+        target_media_item_id=media.id,
+        status=ProcessingTaskStatus.PENDING.value,
+        stage="queued",
+    )
+    db_session.add(task)
+    db_session.commit()
+
+    service = KaraokeService()
+    monkeypatch.setattr(service, "_download_video_for_task", Mock(side_effect=AssertionError("downloaded again")))
+    monkeypatch.setattr(service, "_download_audio_for_task", Mock(side_effect=AssertionError("downloaded again")))
+    monkeypatch.setattr(service.ffmpeg, "has_audio_stream", lambda _path: False)
+
+    video_path, audio_path = asyncio.run(
+        service._prepare_karaoke_inputs(db_session, task, media, existing_media_path=None)
+    )
+
+    assert video_path.name == "next-song.mp4"
+    assert audio_path.name == "next-song.audio.m4a"
+    assert video_path.read_bytes() == b".mp4"
+    assert audio_path.read_bytes() == b".audio.m4a"
+    assert not (cache_root / "prefetch" / "prefetch123").exists()
+    assert prefetcher.claim("prefetch123") is None
+
+
 def test_prepare_karaoke_inputs_uses_direct_downloaded_video_when_audio_present(
     db_session,
     tmp_path,
@@ -1553,3 +1607,43 @@ def test_redo_lyrics_keeps_old_lyrics_when_nothing_is_heard(db_session, tmp_path
     assert "Old" in (tmp_path / "media" / "auto.json").read_text(encoding="utf-8")
     assert (media.lyrics_hidden, media.lyrics_offset_ms) == (True, 750)
     calls["broadcast"].assert_awaited_once_with(media.id, updated=False, hidden=True)
+
+
+def test_prefetch_waits_for_running_task_download(tmp_path, monkeypatch):
+    import time
+
+    from services.download_prefetch import DownloadPrefetcher
+
+    monkeypatch.setattr(settings, "download_prefetch_enabled", True)
+    calls = []
+
+    def fake_download(kind):
+        def download(youtube_id, output_dir):
+            calls.append(kind)
+            return output_dir / f"{youtube_id}.{kind}"
+
+        return download
+
+    youtube = SimpleNamespace(download_video=fake_download("video"), download_audio=fake_download("audio"))
+    prefetcher = DownloadPrefetcher(youtube_service=youtube, root=tmp_path / "prefetch")
+    with prefetcher.foreground_download():
+        assert prefetcher.prefetch("next12345")
+        time.sleep(0.2)
+        assert calls == []
+    prefetcher.claim("next12345").result(timeout=5)
+    assert sorted(calls) == ["audio", "video"]
+
+
+def test_coordinator_prefetches_once_running_tasks_have_their_media(monkeypatch):
+    from services.processing_task_service import TaskExecutionCoordinator
+
+    monkeypatch.setattr(settings, "download_prefetch_enabled", True)
+    coordinator = TaskExecutionCoordinator(max_workers=1)
+    calls = []
+    monkeypatch.setattr(coordinator, "prefetch_next_download", lambda: calls.append("prefetch"))
+    coordinator._fetching_task_ids.update({1, 2})
+
+    coordinator.mark_downloads_done(1)
+    assert calls == []
+    coordinator.mark_downloads_done(2)
+    assert calls == ["prefetch"]

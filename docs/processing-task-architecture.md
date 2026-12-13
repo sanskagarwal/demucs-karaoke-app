@@ -54,6 +54,10 @@ This state is intentionally not durable. It survives browser reconnects but not 
 
 The main app uses a bounded worker pool (`KARAOKE_PROCESSING_MAX_WORKERS`, default `2`). Live state may be published from worker threads, but subscriber queues are bounded and notifications are scheduled on each subscriber's owning event loop. Raw log lines stay on per-task streams instead of being fanned out through the summary stream.
 
+When a song has to wait for a busy worker, and again once a running song finishes downloading, the coordinator prefetches the next waiting song's YouTube video and audio into `cache/prefetch/<youtube_id>/` (one download at a time, at most two kept). The task claims those files instead of downloading again, so the network works while the GPU separates the current song. Set `DOWNLOAD_PREFETCH_ENABLED=false` to turn it off.
+
+Party prep searches 8 YouTube results and uses LRCLIB's free-text search as a reference: its clean track/artist names name the library item and drive the lyrics lookup, and its song length helps skip cut, live, slowed, or jukebox uploads (`services/song_pick.py`). It keeps one song more than the worker count in flight, so the next song is already searched and prefetching.
+
 Terminal live state is retained only briefly:
 
 - `done` tasks stay replayable for about 60 seconds
