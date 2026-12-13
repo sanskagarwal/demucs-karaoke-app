@@ -72,44 +72,9 @@ class QueueService:
             if media_item is None:
                 raise ValueError(f"Media item not found: {item.media_item_id}")
         elif item.youtube_id:
-            media_item = (
-                db.query(MediaItem)
-                .filter(MediaItem.youtube_id == item.youtube_id)
-                .first()
+            media_item = self.upsert_youtube_media_item(
+                db, item.youtube_id, title=item.title, artist=item.artist
             )
-            effective_title = item.title or (media_item.title if media_item else "")
-            effective_artist = (
-                item.artist
-                if item.artist is not None
-                else (media_item.artist if media_item else None)
-            )
-            target_stem = self._allocate_media_stem(
-                db,
-                build_media_stem(
-                    effective_title,
-                    effective_artist,
-                    fallback=item.youtube_id,
-                ),
-                item.youtube_id,
-                media_item.id if media_item else None,
-            )
-            if media_item is None:
-                media_item = MediaItem(
-                    youtube_id=item.youtube_id,
-                    title=self._normalize_required_metadata(item.title),
-                    artist=self._normalize_optional_metadata(item.artist),
-                    file_stem=target_stem,
-                    media_path=f"/media/{target_stem}.mp4",
-                    missing=True,
-                )
-                db.add(media_item)
-                db.flush()
-            else:
-                if item.title:
-                    media_item.title = self._normalize_required_metadata(item.title)
-                if item.artist is not None:
-                    media_item.artist = self._normalize_optional_metadata(item.artist)
-                self._rehome_media_item_assets(db, media_item, target_stem)
         else:
             raise ValueError("Either youtube_id or media_item_id is required")
         if item.artist:
@@ -158,6 +123,55 @@ class QueueService:
         db.refresh(db_item)
 
         return self._to_response(db_item)
+
+    def upsert_youtube_media_item(
+        self,
+        db: Session,
+        youtube_id: str,
+        *,
+        title: str,
+        artist: str | None,
+    ) -> MediaItem:
+        """Find or create the library row for a YouTube video (flushes, does not commit)."""
+        media_item = (
+            db.query(MediaItem)
+            .filter(MediaItem.youtube_id == youtube_id)
+            .first()
+        )
+        effective_title = title or (media_item.title if media_item else "")
+        effective_artist = (
+            artist
+            if artist is not None
+            else (media_item.artist if media_item else None)
+        )
+        target_stem = self._allocate_media_stem(
+            db,
+            build_media_stem(
+                effective_title,
+                effective_artist,
+                fallback=youtube_id,
+            ),
+            youtube_id,
+            media_item.id if media_item else None,
+        )
+        if media_item is None:
+            media_item = MediaItem(
+                youtube_id=youtube_id,
+                title=self._normalize_required_metadata(title),
+                artist=self._normalize_optional_metadata(artist),
+                file_stem=target_stem,
+                media_path=f"/media/{target_stem}.mp4",
+                missing=True,
+            )
+            db.add(media_item)
+            db.flush()
+        else:
+            if title:
+                media_item.title = self._normalize_required_metadata(title)
+            if artist is not None:
+                media_item.artist = self._normalize_optional_metadata(artist)
+            self._rehome_media_item_assets(db, media_item, target_stem)
+        return media_item
 
     def get_queue(
         self,

@@ -902,5 +902,19 @@
   "stage.lyrics_position": "Position",
   "stage.lyrics_position_center": "Center",
   "stage.lyrics_position_bottom": "Bottom",
-  "stage.lyrics_backdrop": "Backdrop"
+  "stage.lyrics_backdrop": "Backdrop",
+  "prep.title": "Party prep",
+  "prep.hint": "Paste song names (or YouTube links), one per line. Each is downloaded, vocals removed and lyrics prepared into the library, one at a time, so they play instantly at the party.",
+  "prep.placeholder": "Tum Hi Ho\nKal Ho Naa Ho\nPerfect Ed Sheeran",
+  "prep.start": "Prepare songs",
+  "prep.stop": "Stop",
+  "prep.summary": "{done} of {total} done",
+  "prep.status_pending": "Waiting",
+  "prep.status_searching": "Finding song & lyrics",
+  "prep.status_processing": "Processing",
+  "prep.status_ready": "Ready",
+  "prep.status_skipped": "Already in library",
+  "prep.status_failed": "Failed",
+  "prep.status_canceled": "Stopped",
+  "prep.lyrics_auto": "lyrics from vocals"
 }

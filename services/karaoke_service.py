@@ -84,6 +84,11 @@ class KaraokeService:
                 if media_item is None:
                     raise RuntimeError(f"Media item not found for task {task.id}")
                 await self._process_media_task(db, task, media_item, cancel_event=cancel_event)
+            elif task.task_type == "media_prepare_youtube":
+                media_item = db.query(MediaItem).filter(MediaItem.id == task.target_media_item_id).first()
+                if media_item is None:
+                    raise RuntimeError(f"Media item not found for task {task.id}")
+                await self._process_media_prepare_youtube_task(db, task, media_item, cancel_event=cancel_event)
             elif task.task_type == "media_lyrics_align":
                 media_item = db.query(MediaItem).filter(MediaItem.id == task.target_media_item_id).first()
                 if media_item is None:
@@ -335,6 +340,59 @@ class KaraokeService:
             process_lyrics_lines=task.process_lyrics_lines,
             max_line_length=task.max_line_length,
             max_line_length_cjk=task.max_line_length_cjk,
+            cancel_event=cancel_event,
+        )
+
+    async def _process_media_prepare_youtube_task(
+        self,
+        db: Session,
+        task: ProcessingTask,
+        media_item: MediaItem,
+        *,
+        cancel_event: threading.Event | None = None,
+    ):
+        """Download a YouTube library item and make it karaoke-ready without queueing it."""
+        existing_media_path = self._existing_local_file(media_item.media_path)
+        existing_vocals_path = self._existing_local_file(media_item.vocals_path)
+        if existing_media_path and existing_vocals_path:
+            await self._generate_auto_lyrics(
+                db,
+                task,
+                media_item,
+                vocals_path=existing_vocals_path,
+                cancel_event=cancel_event,
+            )
+            await processing_task_service.set_status(
+                db,
+                task.id,
+                status=ProcessingTaskStatus.DONE,
+                stage="ready",
+                progress_label="Reused existing karaoke media",
+                progress_label_key="task.reused_existing_karaoke_media",
+                progress_percent=100,
+            )
+            return
+        demucs_health = self.demucs_client.health_check()
+        if not demucs_health.healthy:
+            raise RuntimeError(
+                f"Demucs unavailable at {demucs_health.api_url}: {demucs_health.detail}"
+            )
+        lyrics_text, _lyrics_language = self._alignment_lyrics_for_media(media_item)
+        video_path, audio_path = await self._prepare_karaoke_inputs(
+            db,
+            task,
+            media_item,
+            existing_media_path=existing_media_path,
+            cancel_event=cancel_event,
+        )
+        await self._process_karaoke(
+            db,
+            task,
+            queue_item=None,
+            media_item=media_item,
+            video_path=video_path,
+            audio_path=audio_path,
+            align_lyrics=bool(lyrics_text),
             cancel_event=cancel_event,
         )
 

@@ -902,5 +902,19 @@
   "stage.lyrics_position": "位置",
   "stage.lyrics_position_center": "居中",
   "stage.lyrics_position_bottom": "底部",
-  "stage.lyrics_backdrop": "背景遮罩"
+  "stage.lyrics_backdrop": "背景遮罩",
+  "prep.title": "派对准备",
+  "prep.hint": "每行粘贴一个歌名（或 YouTube 链接）。系统会逐首下载、去除人声并准备歌词到媒体库，派对时即可立即播放。",
+  "prep.placeholder": "Tum Hi Ho\nKal Ho Naa Ho\nPerfect Ed Sheeran",
+  "prep.start": "准备歌曲",
+  "prep.stop": "停止",
+  "prep.summary": "已完成 {done}/{total}",
+  "prep.status_pending": "等待中",
+  "prep.status_searching": "查找歌曲和歌词",
+  "prep.status_processing": "处理中",
+  "prep.status_ready": "就绪",
+  "prep.status_skipped": "已在媒体库",
+  "prep.status_failed": "失败",
+  "prep.status_canceled": "已停止",
+  "prep.lyrics_auto": "从人声生成歌词"
 }

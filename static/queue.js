@@ -3586,3 +3586,109 @@ queueHistoryPanel?.addEventListener('toggle', () => {
 });
 window.addEventListener('current_item_changed', schedulePlayHistoryRefresh);
 refreshPlayHistory();
+
+const partyPrepPanel = document.getElementById('party-prep-panel');
+const partyPrepSongs = document.getElementById('party-prep-songs');
+const partyPrepStartBtn = document.getElementById('party-prep-start');
+const partyPrepCancelBtn = document.getElementById('party-prep-cancel');
+const partyPrepSummary = document.getElementById('party-prep-summary');
+const partyPrepList = document.getElementById('party-prep-list');
+const PARTY_PREP_POLL_MS = 4000;
+const PARTY_PREP_STATUS_STYLES = {
+    pending: 'text-on-surface-variant',
+    searching: 'text-secondary',
+    processing: 'text-secondary',
+    ready: 'text-primary',
+    skipped: 'text-primary',
+    failed: 'text-error',
+    canceled: 'text-on-surface-variant',
+};
+let partyPrepPollTimer = null;
+
+function renderPartyPrep(state) {
+    if (!partyPrepList) {
+        return;
+    }
+    const items = Array.isArray(state?.items) ? state.items : [];
+    const running = Boolean(state?.running);
+    partyPrepStartBtn.disabled = running;
+    partyPrepCancelBtn.classList.toggle('hidden', !running);
+    partyPrepCancelBtn.classList.toggle('inline-flex', running);
+    const finished = items.filter((item) => ['ready', 'skipped'].includes(item.status)).length;
+    partyPrepSummary.classList.toggle('hidden', !items.length);
+    partyPrepSummary.textContent = t('prep.summary', { done: finished, total: items.length });
+    partyPrepList.innerHTML = items.map((item) => {
+        const isActive = ['searching', 'processing'].includes(item.status);
+        const detail = [
+            t(`prep.status_${item.status}`),
+            item.lyrics === 'auto' && item.status !== 'skipped' ? t('prep.lyrics_auto') : null,
+            item.status === 'failed' ? item.detail : null,
+        ].filter(Boolean).map((part) => escapeHtml(part)).join(' • ');
+        return `<article class="flex items-center gap-3 rounded-xl bg-surface-container px-3 py-2">
+            <span class="material-symbols-outlined text-lg ${PARTY_PREP_STATUS_STYLES[item.status] || ''} ${isActive ? 'animate-spin' : ''}">${isActive ? 'progress_activity' : (['ready', 'skipped'].includes(item.status) ? 'check_circle' : item.status === 'failed' ? 'error' : 'schedule')}</span>
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-bold text-on-surface">${escapeHtml(item.title || item.query)}</p>
+                <p class="truncate text-[11px] ${PARTY_PREP_STATUS_STYLES[item.status] || 'text-on-surface-variant'}">${detail}</p>
+            </div>
+        </article>`;
+    }).join('');
+}
+
+async function refreshPartyPrep() {
+    if (partyPrepPollTimer) {
+        clearTimeout(partyPrepPollTimer);
+        partyPrepPollTimer = null;
+    }
+    try {
+        const response = await fetch(`${API_BASE}/api/party-prep/`);
+        if (!response.ok) {
+            return;
+        }
+        const state = await response.json();
+        renderPartyPrep(state);
+        if (state.running && partyPrepPanel?.open) {
+            partyPrepPollTimer = setTimeout(refreshPartyPrep, PARTY_PREP_POLL_MS);
+        }
+    } catch (error) {
+        logger.warn('Party prep refresh failed:', error);
+    }
+}
+
+async function sendPartyPrep(path, body) {
+    const response = await fetch(`${API_BASE}/api/party-prep/${path}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: body ? JSON.stringify(body) : undefined,
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok) {
+        throw new Error(payload.detail || t('prep.status_failed'));
+    }
+    return payload;
+}
+
+if (partyPrepPanel) {
+    partyPrepPanel.addEventListener('toggle', () => {
+        if (partyPrepPanel.open) {
+            refreshPartyPrep();
+        }
+    });
+    partyPrepStartBtn.addEventListener('click', async () => {
+        partyPrepStartBtn.disabled = true;
+        try {
+            renderPartyPrep(await sendPartyPrep('', { songs: partyPrepSongs.value }));
+            partyPrepSongs.value = '';
+            partyPrepPollTimer = setTimeout(refreshPartyPrep, PARTY_PREP_POLL_MS);
+        } catch (error) {
+            partyPrepStartBtn.disabled = false;
+            showQueueToast(error.message);
+        }
+    });
+    partyPrepCancelBtn.addEventListener('click', async () => {
+        try {
+            renderPartyPrep(await sendPartyPrep('cancel'));
+        } catch (error) {
+            showQueueToast(error.message);
+        }
+    });
+}

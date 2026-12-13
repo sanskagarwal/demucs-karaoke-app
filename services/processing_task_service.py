@@ -105,6 +105,18 @@ class ProcessingTaskService:
             max_line_length_cjk=max_line_length_cjk,
         )
 
+    def get_or_create_media_prepare_youtube_task(
+        self,
+        db: Session,
+        media_item_id: int,
+    ) -> ProcessingTask:
+        """Return an active party-prep task (download + karaoke + lyrics) or create one."""
+        return self._get_or_create_media_task(
+            db,
+            media_item_id,
+            task_type="media_prepare_youtube",
+        )
+
     def get_or_create_media_karaoke_align_task(
         self,
         db: Session,

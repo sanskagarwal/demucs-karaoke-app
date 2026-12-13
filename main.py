@@ -22,6 +22,7 @@ from routes import (
     lyrics_presets,
     media_library,
     pages,
+    party_prep,
     queue,
     qr as qr_routes,
     search,
@@ -136,6 +137,7 @@ def create_app() -> FastAPI:
     created_app.include_router(lyrics.router, prefix=base_path)
     created_app.include_router(lyrics_presets.router, prefix=base_path)
     created_app.include_router(queue.router, prefix=base_path)
+    created_app.include_router(party_prep.router, prefix=base_path)
     created_app.include_router(qr_routes.router, prefix=base_path)
     created_app.include_router(search.router, prefix=base_path)
     created_app.include_router(settings_routes.router, prefix=base_path)

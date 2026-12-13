@@ -902,5 +902,19 @@
   "stage.lyrics_position": "Posición",
   "stage.lyrics_position_center": "Centro",
   "stage.lyrics_position_bottom": "Abajo",
-  "stage.lyrics_backdrop": "Fondo oscuro"
+  "stage.lyrics_backdrop": "Fondo oscuro",
+  "prep.title": "Preparar fiesta",
+  "prep.hint": "Pega nombres de canciones (o enlaces de YouTube), uno por línea. Cada una se descarga, se quitan las voces y se preparan las letras en la biblioteca, una a una, para que suenen al instante en la fiesta.",
+  "prep.placeholder": "Tum Hi Ho\nKal Ho Naa Ho\nPerfect Ed Sheeran",
+  "prep.start": "Preparar canciones",
+  "prep.stop": "Detener",
+  "prep.summary": "{done} de {total} listas",
+  "prep.status_pending": "En espera",
+  "prep.status_searching": "Buscando canción y letra",
+  "prep.status_processing": "Procesando",
+  "prep.status_ready": "Lista",
+  "prep.status_skipped": "Ya en la biblioteca",
+  "prep.status_failed": "Falló",
+  "prep.status_canceled": "Detenida",
+  "prep.lyrics_auto": "letra desde la voz"
 }
