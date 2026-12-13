@@ -409,6 +409,15 @@ def test_party_mode_lets_any_guest_remove_and_reorder(client):
     assert removed.status_code == 200
     assert [item["id"] for item in listed] == [second["id"]]
 
+def test_party_prep_open_to_guests_only_in_party_mode(client):
+    """Party prep follows queue edit rights: admin-only unless party mode is on."""
+    client.cookies.set("karaoke_guest_id", "guest-prep")
+    assert client.get("/api/party-prep/").status_code == 403
+    assert client.post("/api/party-prep/", json={"songs": "Song"}).status_code == 403
+
+    settings.queue_party_mode = True
+    assert client.get("/api/party-prep/").status_code == 200
+
 def test_guest_cannot_remove_owned_playing_queue_item(client):
     """Guest users should not be able to remove their own currently playing queue item."""
     client.cookies.set("karaoke_guest_id", "guest-owner")

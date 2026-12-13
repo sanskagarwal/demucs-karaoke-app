@@ -410,7 +410,7 @@
                     <p class="text-sm text-on-surface-variant">{{ t('queue.recently_played_empty') }}</p>
                 </div>
             </details>
-            {% if is_admin %}
+            {% if can_edit_queue %}
             <details id="party-prep-panel" class="collapsible-panel group mt-4 rounded-xl bg-surface-container-low p-4">
                 <summary class="flex cursor-pointer list-none items-center justify-between gap-3">
                     <span class="flex items-center gap-2 font-headline text-base font-bold text-on-surface">
