@@ -895,5 +895,6 @@
   "queue.sing_again": "再唱一次",
   "queue.sing_again_added": "已重新加入队列",
   "queue.history_skipped": "已跳过",
-  "stage.play_now": "立即播放"
+  "stage.play_now": "立即播放",
+  "task.generating_lyrics": "正在生成歌词"
 }

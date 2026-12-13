@@ -204,6 +204,12 @@ curl -X POST http://<demucs-host>:8001/separate \
 - `device=mps` runs Demucs on the Apple GPU. If MPS is unavailable on the host, the API fails fast with HTTP `503`.
 - WhisperX has no MPS backend, so lyrics alignment/transcription runs on CPU when `device=mps`.
 
+#### `POST /transcribe` (Apple Silicon)
+- Multipart `file` (a vocals stem) and optional `language` (`hi`, `en`, or empty to detect).
+- Runs MLX Whisper `large-v3-turbo` on the Apple GPU and returns `{"language", "model", "segments": [{"start", "end", "text"}]}`. One request runs at a time and the model is unloaded afterwards.
+- Language detection picks Hindi or English only (Urdu/Punjabi guesses count as Hindi). Repeated lines and long runs of one word are trimmed.
+- Returns `503` when `mlx-whisper` is not installed. The main app uses it for `LYRICS_AUTO_TRANSCRIBE` when no lyrics provider has a song.
+
 ## Runbook (Windows)
 
 ```powershell

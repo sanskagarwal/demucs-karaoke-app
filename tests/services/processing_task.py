@@ -1392,3 +1392,73 @@ def test_alignment_cancel_cleanup_preserves_durable_media(db_session, tmp_path, 
     assert not temp_output.exists()
     for root_name in ("ytdlp", "audio", "processed", "demucs_outputs"):
         assert not (cache_root / root_name / "align-song.partial").exists()
+
+
+def _auto_lyrics_fixture(db_session, tmp_path, monkeypatch, lyrics_json):
+    media_root = tmp_path / "media"
+    media_root.mkdir()
+    monkeypatch.setattr(settings, "media_path", media_root)
+    monkeypatch.setattr(settings, "cache_path", tmp_path / "cache")
+    monkeypatch.setattr(settings, "lyrics_auto_transcribe", True)
+    monkeypatch.setattr(settings, "lyrics_romanize_hindi", True)
+    vocals = media_root / "auto.vocals.mp3"
+    vocals.write_bytes(b"vocals")
+    (media_root / "auto.json").write_text(lyrics_json, encoding="utf-8")
+    media = MediaItem(
+        title="Auto",
+        file_stem="auto",
+        media_path="/media/auto.mp4",
+        vocals_path="/media/auto.vocals.mp3",
+        lyrics_path="/media/auto.json",
+        missing=False,
+    )
+    task = ProcessingTask(
+        task_type="queue_item",
+        source_kind="youtube",
+        status=ProcessingTaskStatus.PROCESSING.value,
+        stage="demucs",
+    )
+    db_session.add_all([media, task])
+    db_session.commit()
+
+    service = KaraokeService()
+    calls = {}
+
+    async def fake_transcribe(path, **_kwargs):
+        calls["transcribed"] = path
+        return {"language": "hi", "segments": [
+            {"start": 12.5, "end": 15.0, "text": "तेरे बिना जीना"},
+            {"start": 75.25, "end": 78.0, "text": "Oh baby"},
+        ]}
+
+    async def fake_align(_vocals, *, output_dir, lyrics_text, lyrics_format, use_synced_lyrics, **_kwargs):
+        calls.update(lyrics_text=lyrics_text, lyrics_format=lyrics_format, use_synced_lyrics=use_synced_lyrics)
+        output_dir.mkdir(parents=True, exist_ok=True)
+        aligned = output_dir / "aligned.json"
+        aligned.write_text('[{"start": 12.5, "end": 15.0, "text": "Tere bina jina"}]', encoding="utf-8")
+        return aligned, "align-job"
+
+    monkeypatch.setattr(service.demucs_client, "transcribe_vocals", fake_transcribe)
+    monkeypatch.setattr(service.demucs_client, "align_lyrics", fake_align)
+    monkeypatch.setattr(service.demucs_client, "health_check", lambda: SimpleNamespace(healthy=True))
+    monkeypatch.setattr(service, "_cleanup_remote_demucs_job", lambda *args, **kwargs: None)
+    monkeypatch.setattr(processing_task_service, "set_stage", AsyncMock())
+    asyncio.run(service._generate_auto_lyrics(db_session, task, media, vocals_path=vocals))
+    return media_root, calls
+
+
+def test_auto_lyrics_transcribes_romanizes_and_aligns_when_lyrics_are_empty(db_session, tmp_path, monkeypatch):
+    media_root, calls = _auto_lyrics_fixture(db_session, tmp_path, monkeypatch, "[]")
+
+    assert calls["lyrics_text"] == "[00:12.50]Tere bina jeena\n[01:15.25]Oh baby"
+    assert calls["lyrics_format"] == "lrc"
+    assert calls["use_synced_lyrics"] is True
+    assert "Tere bina jina" in (media_root / "auto.json").read_text(encoding="utf-8")
+
+
+def test_auto_lyrics_skips_songs_that_already_have_lyrics(db_session, tmp_path, monkeypatch):
+    _media_root, calls = _auto_lyrics_fixture(
+        db_session, tmp_path, monkeypatch, '[{"start": 1, "end": 2, "text": "Real"}]'
+    )
+
+    assert calls == {}

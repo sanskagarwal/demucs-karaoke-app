@@ -895,5 +895,6 @@
   "queue.sing_again": "Cantar otra vez",
   "queue.sing_again_added": "Añadida de nuevo a la cola",
   "queue.history_skipped": "Saltada",
-  "stage.play_now": "Reproducir ahora"
+  "stage.play_now": "Reproducir ahora",
+  "task.generating_lyrics": "Generando letra"
 }

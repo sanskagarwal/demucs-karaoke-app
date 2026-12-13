@@ -26,6 +26,7 @@ from pydantic import ValidationError
 
 try:
     from .jobs import DemucsJobState, DemucsJobStore, utc_now
+    from .mlx_transcribe import mlx_whisper_available, transcribe_vocals
     from .models import (
         DemucsJobArtifactDeleteResponse,
         DemucsJobCreateResponse,
@@ -73,6 +74,7 @@ try:
     )
 except ImportError:
     from jobs import DemucsJobState, DemucsJobStore, utc_now
+    from mlx_transcribe import mlx_whisper_available, transcribe_vocals
     from models import (
         DemucsJobArtifactDeleteResponse,
         DemucsJobCreateResponse,
@@ -1393,6 +1395,29 @@ def health(
     sherpa_spleeter_model: str | None = None,
 ):
     return _health_snapshot(separation_backend, sherpa_spleeter_model)
+
+
+@app.post("/transcribe")
+async def transcribe_lyrics(
+    file: UploadFile = File(...),
+    language: str | None = Form(None),
+):
+    """Transcribe a vocals stem into timed lines with MLX Whisper (Apple Silicon only)."""
+    if not mlx_whisper_available():
+        raise HTTPException(status_code=503, detail="mlx-whisper is not installed on this host")
+    normalized_language = (language or "").strip().lower() or None
+    if normalized_language not in {None, "hi", "en"}:
+        raise HTTPException(status_code=422, detail="language must be hi, en, or empty for auto")
+    original_filename = file.filename or "vocals.mp3"
+    try:
+        _job_id, input_path = await prepare_job_upload(file, original_filename=original_filename)
+    finally:
+        await file.close()
+    try:
+        return await asyncio.to_thread(transcribe_vocals, input_path, language=normalized_language)
+    finally:
+        shutil.rmtree(input_path.parent, ignore_errors=True)
+        shutil.rmtree(OUTPUT_ROOT / input_path.parent.name, ignore_errors=True)
 
 
 @app.get("/transfer", response_class=HTMLResponse)

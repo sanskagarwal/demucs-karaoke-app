@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import shutil
@@ -15,6 +16,7 @@ from adapters.ffmpeg import FFmpegAdapter
 from config import settings
 from models import MediaItem, ProcessingTask, ProcessingTaskStatus, QueueItem
 from services.demucs_client import DemucsClient
+from services.hinglish_service import romanize_devanagari
 from services.media_naming import build_media_stem
 from services.processing_task_service import processing_task_service
 from services.queue_service import QueueService
@@ -159,6 +161,13 @@ class KaraokeService:
         if item.requested_karaoke:
             await self._raise_if_canceled(cancel_event, task.id)
             if existing_media_path and existing_vocals_path:
+                await self._generate_auto_lyrics(
+                    db,
+                    task,
+                    item.media,
+                    vocals_path=existing_vocals_path,
+                    cancel_event=cancel_event,
+                )
                 await processing_task_service.set_status(
                     db,
                     task.id,
@@ -344,6 +353,44 @@ class KaraokeService:
         if not lyrics_text:
             raise RuntimeError("Plain or LRC lyrics are required for lyrics alignment")
 
+        await self._align_lyrics_text(
+            db,
+            task,
+            media_item,
+            vocals_path=vocals_path,
+            lyrics_text=lyrics_text,
+            lyrics_format=lyrics_format,
+            process_lyrics_lines=bool(task.process_lyrics_lines),
+            max_line_length=task.max_line_length,
+            max_line_length_cjk=task.max_line_length_cjk,
+            cancel_event=cancel_event,
+        )
+        await processing_task_service.set_status(
+            db,
+            task.id,
+            status=ProcessingTaskStatus.DONE,
+            stage="ready",
+            progress_label="Ready",
+            progress_label_key="task.ready",
+            progress_percent=100,
+        )
+
+    async def _align_lyrics_text(
+        self,
+        db: Session,
+        task: ProcessingTask,
+        media_item: MediaItem,
+        *,
+        vocals_path: Path,
+        lyrics_text: str,
+        lyrics_format: str,
+        process_lyrics_lines: bool = False,
+        max_line_length: int | None = None,
+        max_line_length_cjk: int | None = None,
+        use_synced_lyrics: bool | None = None,
+        cancel_event: threading.Event | None = None,
+    ) -> Path:
+        """Align lyrics text against the vocals stem and install the word-timed sidecar."""
         demucs_health = self.demucs_client.health_check()
         if not demucs_health.healthy:
             raise RuntimeError(
@@ -390,10 +437,12 @@ class KaraokeService:
             transcription_model=settings.whisperx_transcription_model,
             align_language=align_language,
             detect_language=detect_language,
-            use_synced_lyrics=settings.whisperx_use_synced_lyrics,
-            process_lyrics_lines=bool(task.process_lyrics_lines),
-            max_line_length=task.max_line_length,
-            max_line_length_cjk=task.max_line_length_cjk,
+            use_synced_lyrics=(
+                settings.whisperx_use_synced_lyrics if use_synced_lyrics is None else use_synced_lyrics
+            ),
+            process_lyrics_lines=process_lyrics_lines,
+            max_line_length=max_line_length,
+            max_line_length_cjk=max_line_length_cjk,
             whisperx_preload_models=settings.whisperx_preload_models,
             cancel_event=cancel_event,
             progress_callback=progress_callback,
@@ -412,16 +461,85 @@ class KaraokeService:
         media_item.lyrics_path = QueueService.build_media_url(final_lyrics_path)
         media_item.missing = False
         db.commit()
-        await processing_task_service.set_status(
+        self._cleanup_remote_demucs_job(remote_job_id, task_id=task.id, stage="whisperx")
+        return final_lyrics_path
+
+    @staticmethod
+    def _media_needs_auto_lyrics(media_item: MediaItem) -> bool:
+        """True when a karaoke song has no lyrics, or only an empty aligned sidecar."""
+        if not settings.lyrics_auto_transcribe:
+            return False
+        lyrics_path = KaraokeService._existing_local_file(media_item.lyrics_path)
+        if lyrics_path is None:
+            return True
+        if lyrics_path.suffix.lower() != ".json":
+            return False
+        try:
+            return not json.loads(lyrics_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return False
+
+    @staticmethod
+    def _auto_lyrics_lrc(segments: list[dict]) -> str:
+        """Build LRC text from transcribed lines, romanizing Hindi like provider lyrics."""
+        lines = []
+        for segment in segments:
+            text = " ".join(str(segment.get("text") or "").split())
+            if not text:
+                continue
+            if settings.lyrics_romanize_hindi:
+                text = romanize_devanagari(text)
+            minutes, seconds = divmod(max(0.0, float(segment.get("start") or 0.0)), 60)
+            lines.append(f"[{int(minutes):02d}:{seconds:05.2f}]{text}")
+        return "\n".join(lines)
+
+    async def _generate_auto_lyrics(
+        self,
+        db: Session,
+        task: ProcessingTask,
+        media_item: MediaItem,
+        *,
+        vocals_path: Path,
+        cancel_event: threading.Event | None = None,
+    ) -> None:
+        """Fill in lyrics for songs no provider had. Failures leave the song playable without lyrics."""
+        if not self._media_needs_auto_lyrics(media_item):
+            return
+        await self._raise_if_canceled(cancel_event, task.id)
+        await processing_task_service.set_stage(
             db,
             task.id,
-            status=ProcessingTaskStatus.DONE,
-            stage="ready",
-            progress_label="Ready",
-            progress_label_key="task.ready",
-            progress_percent=100,
+            status=ProcessingTaskStatus.PROCESSING,
+            stage="auto_lyrics",
+            progress_label="Generating lyrics",
+            progress_label_key="task.generating_lyrics",
+            progress_percent=0,
+            progress_mode="indeterminate",
         )
-        self._cleanup_remote_demucs_job(remote_job_id, task_id=task.id, stage="whisperx")
+        try:
+            result = await self.demucs_client.transcribe_vocals(vocals_path)
+            lyrics_text = self._auto_lyrics_lrc(list(result.get("segments") or []))
+            if not lyrics_text:
+                logger.info("Auto lyrics found no singing media_id=%s", media_item.id)
+                return
+            logger.info(
+                "Auto lyrics transcribed media_id=%s language=%s lines=%s",
+                media_item.id,
+                result.get("language"),
+                lyrics_text.count("\n") + 1,
+            )
+            await self._align_lyrics_text(
+                db,
+                task,
+                media_item,
+                vocals_path=vocals_path,
+                lyrics_text=lyrics_text,
+                lyrics_format="lrc",
+                use_synced_lyrics=True,
+                cancel_event=cancel_event,
+            )
+        except Exception as exc:
+            logger.warning("Auto lyrics failed media_id=%s: %s", media_item.id, exc)
 
     async def _prepare_karaoke_inputs(
         self,
@@ -792,6 +910,13 @@ class KaraokeService:
                 final_media_path,
             )
             self._remove_path(original_media_path)
+        await self._generate_auto_lyrics(
+            db,
+            task,
+            media_item,
+            vocals_path=vocals_sidecar_path,
+            cancel_event=cancel_event,
+        )
         await processing_task_service.set_status(
             db,
             task.id,

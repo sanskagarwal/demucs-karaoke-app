@@ -895,5 +895,6 @@
   "queue.sing_again": "Sing again",
   "queue.sing_again_added": "Added back to the queue",
   "queue.history_skipped": "Skipped",
-  "stage.play_now": "Play now"
+  "stage.play_now": "Play now",
+  "task.generating_lyrics": "Generating lyrics"
 }

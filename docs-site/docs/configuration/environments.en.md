@@ -63,6 +63,7 @@ The following variables configure the main FastAPI application.
 | `LYRICS_PROVIDER_PRIMARY` | `musixmatch` | Provider tried first. Usually set in **Settings > Downloads > Lyrics Providers**. |
 | `LYRICS_PROVIDER_ORDER` | empty | JSON list of `{"name": ..., "enabled": ...}` setting the order of the other providers. Usually set in Settings. |
 | `LYRICS_ROMANIZE_HINDI` | `true` | Convert Devanagari (Hindi) lyrics to romanized Hinglish (e.g. `दिल` → `dil`). Timing and word sync are preserved. |
+| `LYRICS_AUTO_TRANSCRIBE` | `true` | When no lyrics provider has a karaoke song, transcribe its vocals with MLX Whisper on the Demucs host (Apple Silicon, `mlx-whisper` installed), romanize Hindi, and align the result. Skipped silently when unavailable. |
 | `LYRICS_PROVIDER_BETTERLYRICS_ENABLED` | `false` | Initial enabled state. A saved provider toggle takes precedence. |
 | `LYRICS_PROVIDER_BINILYRICS_ENABLED` | `false` | Initial enabled state. A saved provider toggle takes precedence. |
 | `BETTERLYRICS_API_URL` | `https://lyrics-api.boidu.dev` | Base URL of a compatible Better Lyrics instance. |

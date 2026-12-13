@@ -694,6 +694,27 @@ class DemucsClient:
             terminal_statuses={"completed", "failed", "canceled"},
         )
 
+    async def transcribe_vocals(
+        self,
+        vocals_path: Path,
+        *,
+        language: str | None = None,
+    ) -> dict:
+        """Transcribe a vocals stem into timed lines (MLX Whisper on the Demucs host)."""
+        if not vocals_path.exists():
+            raise RuntimeError(f"Vocals path does not exist: {vocals_path}")
+        data = {"language": language} if language else {}
+        async with httpx.AsyncClient(timeout=self.REQUEST_TIMEOUT_SECONDS) as client:
+            with vocals_path.open("rb") as fh:
+                response = await client.post(
+                    f"{self.api_url}/transcribe",
+                    files={"file": (vocals_path.name, fh, "audio/mpeg")},
+                    data=data,
+                    **self._request_headers_kwargs(),
+                )
+        response.raise_for_status()
+        return response.json()
+
     def preload_whisperx_models(
         self,
         *,

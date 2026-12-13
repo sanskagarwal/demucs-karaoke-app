@@ -895,5 +895,6 @@
   "queue.sing_again": "Rechanter",
   "queue.sing_again_added": "Remise dans la file",
   "queue.history_skipped": "Passée",
-  "stage.play_now": "Lire maintenant"
+  "stage.play_now": "Lire maintenant",
+  "task.generating_lyrics": "Génération des paroles"
 }
