@@ -916,5 +916,10 @@
   "prep.status_skipped": "Già in libreria",
   "prep.status_failed": "Non riuscita",
   "prep.status_canceled": "Fermata",
-  "prep.lyrics_auto": "testo dalla voce"
+  "prep.lyrics_auto": "testo dalla voce",
+  "stage.lyrics_offset": "Testo",
+  "stage.lyrics_offset_hint": "Sposta il tempo del testo per questo brano (salvato)",
+  "stage.lyrics_offset_earlier": "Mostra il testo prima",
+  "stage.lyrics_offset_later": "Mostra il testo dopo",
+  "stage.auto_lyrics": "Testo automatico"
 }

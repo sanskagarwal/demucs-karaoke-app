@@ -54,15 +54,7 @@ def drain_stage_clock_update(websocket):
 
 def reset_stage_state():
     """Restore the in-memory stage state to the default baseline."""
-    manager._stage_state = {
-        "is_paused": False,
-        "vocals_enabled": True,
-        "vocals_volume": settings.stage_vocals_volume_default,
-        "lyrics_enabled": True,
-        "current_time": 0.0,
-        "pitch_semitones": 0,
-        "tempo": 1.0,
-    }
+    manager._stage_state = dict(type(manager)()._stage_state)
 
 
 def assert_event_fields(event, event_type: str, **fields):
@@ -1237,6 +1229,48 @@ def test_websocket_stage_key_and_tempo_commands(client):
     asyncio.run(fresh_manager.reset_stage_state())
     state = fresh_manager.get_stage_state()
     assert (state["pitch_semitones"], state["tempo"]) == (0, 1.0)
+
+
+def test_websocket_lyrics_offset_persists_for_playing_media(client):
+    """Lyrics offset nudges are saved on the playing song and broadcast with its media id."""
+    authenticate_admin_client(client)
+    reset_stage_state()
+    with connected_websocket(client, "queue") as sender:
+        sender.send_json({"type": "stage_command", "data": {"command": "set_lyrics_offset", "lyrics_offset_ms": 250}})
+        assert_event_fields(receive_non_ping(sender), "error", detail="No song is playing")
+
+    queued = client.post(
+        "/api/queue/",
+        json={"youtube_id": "ws-lyrics-offset", "title": "WS Lyrics Offset", "is_karaoke": False},
+    ).json()
+    with TestingSessionLocal() as db:
+        db.query(QueueItem).filter(QueueItem.id == queued["id"]).update({"status": QueueStatus.PLAYING})
+        db.commit()
+
+    with connected_websocket(client, "queue") as sender:
+        with connected_websocket(client, "queue") as receiver:
+            sender.send_json(
+                {"type": "stage_command", "data": {"command": "set_lyrics_offset", "source": "queue", "lyrics_offset_ms": -500}}
+            )
+            assert_event_fields(
+                receive_non_ping(receiver),
+                "stage_state_update",
+                lyrics_offset_ms=-500,
+                lyrics_offset_media_id=queued["media_id"],
+            )
+    with connected_websocket(client, "queue") as sender:
+        sender.send_json({"type": "stage_command", "data": {"command": "set_lyrics_offset", "lyrics_offset_ms": 10001}})
+        assert_event_fields(
+            receive_non_ping(sender),
+            "error",
+            detail="set_lyrics_offset requires integer lyrics_offset_ms within ±10000",
+        )
+
+    current = client.get("/api/queue/current").json()
+    assert (current["lyrics_offset_ms"], current["lyrics_auto"]) == (-500, False)
+    with TestingSessionLocal() as db:
+        db.query(QueueItem).filter(QueueItem.id == queued["id"]).delete()
+        db.commit()
 
 
 def test_websocket_stage_time_update_broadcasts_only_to_lyrics_viewers(client):

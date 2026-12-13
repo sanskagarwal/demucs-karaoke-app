@@ -13,6 +13,7 @@ logger = logging.getLogger(__name__)
 STAGE_PITCH_SEMITONES_LIMIT = 6
 STAGE_TEMPO_MIN = 0.75
 STAGE_TEMPO_MAX = 1.25
+LYRICS_OFFSET_LIMIT_MS = 10000
 
 
 class ConnectionManager:
@@ -36,6 +37,8 @@ class ConnectionManager:
             "current_time": 0.0,
             "pitch_semitones": 0,
             "tempo": 1.0,
+            "lyrics_offset_ms": 0,
+            "lyrics_offset_media_id": None,
         }
         self._sync_version = 0
         self._owner_loop: asyncio.AbstractEventLoop | None = None
@@ -662,6 +665,8 @@ class ConnectionManager:
                     "current_time": state["current_time"],
                     "pitch_semitones": state["pitch_semitones"],
                     "tempo": state["tempo"],
+                    "lyrics_offset_ms": state["lyrics_offset_ms"],
+                    "lyrics_offset_media_id": state["lyrics_offset_media_id"],
                     "source": source,
                 },
                 "timestamp": self._timestamp(),
@@ -750,6 +755,13 @@ class ConnectionManager:
         """Set the playback tempo multiplier and broadcast full stage state."""
         clamped = max(STAGE_TEMPO_MIN, min(STAGE_TEMPO_MAX, float(tempo)))
         self._stage_state["tempo"] = round(clamped, 2)
+        await self.broadcast_stage_state_update(source=source)
+
+    async def set_stage_lyrics_offset(self, media_id: int, offset_ms: int, source: str = "unknown"):
+        """Record the lyrics offset for a media item and broadcast full stage state."""
+        clamped = max(-LYRICS_OFFSET_LIMIT_MS, min(LYRICS_OFFSET_LIMIT_MS, int(offset_ms)))
+        self._stage_state["lyrics_offset_ms"] = clamped
+        self._stage_state["lyrics_offset_media_id"] = int(media_id)
         await self.broadcast_stage_state_update(source=source)
 
     async def reset_stage_state(self, source: str = "unknown"):

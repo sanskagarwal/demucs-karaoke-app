@@ -114,6 +114,9 @@ class MediaItem(Base):
     lyrics_path = Column(String, nullable=True)
     vocals_path = Column(String, nullable=True)
     missing = Column(Boolean, nullable=False, default=False)
+    # Positive values show lyrics later than the aligned timestamps.
+    lyrics_offset_ms = Column(Integer, nullable=False, default=0, server_default="0")
+    lyrics_auto = Column(Boolean, nullable=False, default=False, server_default="0")
     created_at = Column(DateTime, default=utc_now, nullable=False)
     updated_at = Column(
         DateTime, default=utc_now, onupdate=utc_now, nullable=False
@@ -392,6 +395,8 @@ class QueueItemResponse(BaseModel):
     media_path: Optional[str] = None
     lyrics_path: Optional[str] = None
     vocals_path: Optional[str] = None
+    lyrics_offset_ms: int = 0
+    lyrics_auto: bool = False
     whisperx_align_language_override: Optional[str] = None
     process_lyrics_lines: bool = False
     max_line_length: Optional[int] = None

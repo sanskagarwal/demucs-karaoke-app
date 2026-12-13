@@ -17,6 +17,7 @@ def init_db():
     Base.metadata.create_all(bind=engine)
     _ensure_queue_items_columns()
     _ensure_processing_tasks_columns()
+    _ensure_media_items_columns()
     _migrate_media_items_file_stems_if_needed()
     ensure_auxiliary_schema()
 
@@ -241,6 +242,31 @@ def _ensure_processing_tasks_columns(bind_engine=None):
     if "finished_at" not in columns:
         statements.append("ALTER TABLE processing_tasks ADD COLUMN finished_at DATETIME")
 
+    if not statements:
+        return
+
+    with target_engine.begin() as conn:
+        for statement in statements:
+            conn.execute(text(statement))
+
+
+def _ensure_media_items_columns(bind_engine=None):
+    """Ensure incremental media-item columns exist on older SQLite databases."""
+    target_engine = bind_engine or engine
+    inspector = inspect(target_engine)
+    if "media_items" not in inspector.get_table_names():
+        return
+
+    columns = {column["name"] for column in inspector.get_columns("media_items")}
+    statements = []
+    if "lyrics_offset_ms" not in columns:
+        statements.append(
+            "ALTER TABLE media_items ADD COLUMN lyrics_offset_ms INTEGER NOT NULL DEFAULT 0"
+        )
+    if "lyrics_auto" not in columns:
+        statements.append(
+            "ALTER TABLE media_items ADD COLUMN lyrics_auto BOOLEAN NOT NULL DEFAULT 0"
+        )
     if not statements:
         return
 

@@ -916,5 +916,10 @@
   "prep.status_skipped": "已在媒体库",
   "prep.status_failed": "失败",
   "prep.status_canceled": "已停止",
-  "prep.lyrics_auto": "从人声生成歌词"
+  "prep.lyrics_auto": "从人声生成歌词",
+  "stage.lyrics_offset": "歌词",
+  "stage.lyrics_offset_hint": "调整本歌曲的歌词时间（已保存）",
+  "stage.lyrics_offset_earlier": "歌词提前",
+  "stage.lyrics_offset_later": "歌词延后",
+  "stage.auto_lyrics": "自动歌词"
 }

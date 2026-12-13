@@ -596,6 +596,7 @@ class QueueService:
         lyrics_path.parent.mkdir(parents=True, exist_ok=True)
         lyrics_path.write_text(lyrics_text, encoding="utf-8")
         media_item.lyrics_path = self.build_media_url(lyrics_path)
+        media_item.lyrics_auto = False
         logger.debug(
             "Stored lyrics sidecar title=%r path=%s format=%s",
             media_item.title,
@@ -888,6 +889,8 @@ class QueueService:
             media_path=media_path,
             lyrics_path=lyrics_path,
             vocals_path=vocals_path,
+            lyrics_offset_ms=int(media.lyrics_offset_ms or 0),
+            lyrics_auto=bool(media.lyrics_auto),
             whisperx_align_language_override=item.whisperx_align_language_override,
             process_lyrics_lines=bool(item.process_lyrics_lines),
             max_line_length=item.max_line_length,

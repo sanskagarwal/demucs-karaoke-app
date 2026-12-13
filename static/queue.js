@@ -68,6 +68,12 @@ const stageRemoteKeyValue = document.getElementById('stage-remote-key-value');
 const stageRemoteTempoDownBtn = document.getElementById('stage-remote-tempo-down-btn');
 const stageRemoteTempoUpBtn = document.getElementById('stage-remote-tempo-up-btn');
 const stageRemoteTempoValue = document.getElementById('stage-remote-tempo-value');
+const stageRemoteLyricsOffsetDownBtn = document.getElementById('stage-remote-lyrics-offset-down-btn');
+const stageRemoteLyricsOffsetUpBtn = document.getElementById('stage-remote-lyrics-offset-up-btn');
+const stageRemoteLyricsOffsetValue = document.getElementById('stage-remote-lyrics-offset-value');
+const stageRemoteLyricsAutoBadge = document.getElementById('stage-remote-lyrics-auto-badge');
+const LYRICS_OFFSET_STEP_MS = 250;
+const LYRICS_OFFSET_LIMIT_MS = 10000;
 const STAGE_PITCH_SEMITONES_LIMIT = 6;
 const STAGE_TEMPO_MIN = 0.75;
 const STAGE_TEMPO_MAX = 1.25;
@@ -121,6 +127,9 @@ let stageRemoteLyricsEnabled = true;
 let stageRemoteHasPlayingItem = false;
 let stageRemotePitchSemitones = 0;
 let stageRemoteTempo = 1.0;
+let stageRemoteMediaId = null;
+let stageRemoteLyricsOffsetMs = 0;
+let stageRemoteLyricsAuto = false;
 let stageRemoteLyricsBackgroundEnabled = true;
 let stageRemoteLyricsAvailable = false;
 let stageRemoteCanControl = isAdminUser;
@@ -2613,6 +2622,13 @@ function updateStageRemoteKeyTempoUi() {
     if (stageRemoteKeyUpBtn) stageRemoteKeyUpBtn.disabled = isDisabled || stageRemotePitchSemitones >= STAGE_PITCH_SEMITONES_LIMIT;
     if (stageRemoteTempoDownBtn) stageRemoteTempoDownBtn.disabled = isDisabled || stageRemoteTempo <= STAGE_TEMPO_MIN + 1e-6;
     if (stageRemoteTempoUpBtn) stageRemoteTempoUpBtn.disabled = isDisabled || stageRemoteTempo >= STAGE_TEMPO_MAX - 1e-6;
+    if (stageRemoteLyricsOffsetValue) {
+        const seconds = (stageRemoteLyricsOffsetMs / 1000).toFixed(2);
+        stageRemoteLyricsOffsetValue.textContent = stageRemoteLyricsOffsetMs > 0 ? `+${seconds}s` : `${seconds}s`;
+    }
+    stageRemoteLyricsAutoBadge?.classList.toggle('hidden', !stageRemoteLyricsAuto);
+    if (stageRemoteLyricsOffsetDownBtn) stageRemoteLyricsOffsetDownBtn.disabled = isDisabled || stageRemoteLyricsOffsetMs <= -LYRICS_OFFSET_LIMIT_MS;
+    if (stageRemoteLyricsOffsetUpBtn) stageRemoteLyricsOffsetUpBtn.disabled = isDisabled || stageRemoteLyricsOffsetMs >= LYRICS_OFFSET_LIMIT_MS;
 }
 
 function sendStageKeyTempoCommand(command, payload) {
@@ -2643,6 +2659,12 @@ stageRemoteTempoUpBtn?.addEventListener('click', () => {
     const next = Math.round((stageRemoteTempo + STAGE_TEMPO_STEP) * 100) / 100;
     sendStageKeyTempoCommand('set_tempo', { tempo: Math.min(STAGE_TEMPO_MAX, next) });
 });
+function nudgeStageRemoteLyricsOffset(deltaMs) {
+    const next = Math.max(-LYRICS_OFFSET_LIMIT_MS, Math.min(LYRICS_OFFSET_LIMIT_MS, stageRemoteLyricsOffsetMs + deltaMs));
+    sendStageKeyTempoCommand('set_lyrics_offset', { lyrics_offset_ms: next });
+}
+stageRemoteLyricsOffsetDownBtn?.addEventListener('click', () => nudgeStageRemoteLyricsOffset(-LYRICS_OFFSET_STEP_MS));
+stageRemoteLyricsOffsetUpBtn?.addEventListener('click', () => nudgeStageRemoteLyricsOffset(LYRICS_OFFSET_STEP_MS));
 
 function setStageRemoteLyricsStatus(message) {
     if (stageRemoteLyricsSettingsStatus) {
@@ -2886,6 +2908,12 @@ function syncStageControlAvailability(queue) {
 function syncStageVocalsAvailability(queue) {
     const playingItem = Array.isArray(queue) ? queue.find((item) => item.status === 'playing') : null;
     stageRemoteHasPlayingItem = Boolean(playingItem);
+    const playingMediaId = playingItem?.media_id ?? null;
+    if (playingMediaId !== stageRemoteMediaId) {
+        stageRemoteMediaId = playingMediaId;
+        stageRemoteLyricsOffsetMs = Number(playingItem?.lyrics_offset_ms) || 0;
+    }
+    stageRemoteLyricsAuto = Boolean(playingItem?.lyrics_auto);
     stageRemoteVocalsAvailable = Boolean(playingItem && playingItem.vocals_path);
     if (!stageRemoteVocalsAvailable) {
         stageRemoteVocalsEnabled = false;
@@ -3385,6 +3413,14 @@ window.addEventListener('stage_state_update', (event) => {
     const tempo = event.detail?.tempo;
     if (typeof tempo === 'number' && Number.isFinite(tempo)) {
         stageRemoteTempo = tempo;
+    }
+    const lyricsOffsetMs = event.detail?.lyrics_offset_ms;
+    if (
+        Number.isInteger(lyricsOffsetMs)
+        && stageRemoteMediaId !== null
+        && event.detail?.lyrics_offset_media_id === stageRemoteMediaId
+    ) {
+        stageRemoteLyricsOffsetMs = lyricsOffsetMs;
     }
     updateStageRemoteVocalsUi();
     updateStageRemoteLyricsUi();

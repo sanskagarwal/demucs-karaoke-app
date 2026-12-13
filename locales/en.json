@@ -916,5 +916,10 @@
   "prep.status_skipped": "Already in library",
   "prep.status_failed": "Failed",
   "prep.status_canceled": "Stopped",
-  "prep.lyrics_auto": "lyrics from vocals"
+  "prep.lyrics_auto": "lyrics from vocals",
+  "stage.lyrics_offset": "Lyrics",
+  "stage.lyrics_offset_hint": "Shift lyrics timing for this song (saved)",
+  "stage.lyrics_offset_earlier": "Show lyrics earlier",
+  "stage.lyrics_offset_later": "Show lyrics later",
+  "stage.auto_lyrics": "Auto lyrics"
 }

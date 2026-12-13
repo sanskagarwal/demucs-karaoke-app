@@ -916,5 +916,10 @@
   "prep.status_skipped": "Déjà dans la bibliothèque",
   "prep.status_failed": "Échec",
   "prep.status_canceled": "Arrêtée",
-  "prep.lyrics_auto": "paroles depuis la voix"
+  "prep.lyrics_auto": "paroles depuis la voix",
+  "stage.lyrics_offset": "Paroles",
+  "stage.lyrics_offset_hint": "Décaler le timing des paroles pour cette chanson (enregistré)",
+  "stage.lyrics_offset_earlier": "Afficher les paroles plus tôt",
+  "stage.lyrics_offset_later": "Afficher les paroles plus tard",
+  "stage.auto_lyrics": "Paroles auto"
 }

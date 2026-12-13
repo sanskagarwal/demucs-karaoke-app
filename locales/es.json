@@ -916,5 +916,10 @@
   "prep.status_skipped": "Ya en la biblioteca",
   "prep.status_failed": "Falló",
   "prep.status_canceled": "Detenida",
-  "prep.lyrics_auto": "letra desde la voz"
+  "prep.lyrics_auto": "letra desde la voz",
+  "stage.lyrics_offset": "Letra",
+  "stage.lyrics_offset_hint": "Ajusta el tiempo de la letra de esta canción (se guarda)",
+  "stage.lyrics_offset_earlier": "Mostrar la letra antes",
+  "stage.lyrics_offset_later": "Mostrar la letra después",
+  "stage.auto_lyrics": "Letra automática"
 }

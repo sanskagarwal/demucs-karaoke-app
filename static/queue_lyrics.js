@@ -62,6 +62,7 @@ let reconnectDelayMs = 1000;
 let lastSocketMessageAt = 0;
 let lastSocketPingAt = 0;
 let currentItem = null;
+let lyricsOffsetMs = 0;
 let currentItemId = Number(main?.dataset.initialItemId || 0) || null;
 let isSynced = false;
 let cues = [];
@@ -362,7 +363,7 @@ function updateActiveCue(forceScroll = false) {
     if (!isSynced || !cues.length || !lyricsLines) {
         return;
     }
-    const nextIndex = findActiveLyricCueIndex(getPlaybackSeconds());
+    const nextIndex = findActiveLyricCueIndex(getPlaybackSeconds() - lyricsOffsetMs / 1000);
     if (nextIndex === activeCueIndex && !forceScroll) {
         return;
     }
@@ -1087,6 +1088,7 @@ async function refreshCurrentItem() {
     const item = await response.json();
     currentItem = item?.id ? item : null;
     currentItemId = currentItem?.id || null;
+    lyricsOffsetMs = Number(currentItem?.lyrics_offset_ms) || 0;
     setNowPlaying(currentItem);
 
     if (!currentItemId) {
@@ -1141,6 +1143,13 @@ function handleSocketMessage(message) {
         return;
     }
     if (type === "stage_state_update") {
+        if (
+            Number.isInteger(message?.data?.lyrics_offset_ms)
+            && currentItem?.media_id
+            && message.data.lyrics_offset_media_id === currentItem.media_id
+        ) {
+            lyricsOffsetMs = message.data.lyrics_offset_ms;
+        }
         if (typeof message?.data?.current_time === "number") {
             setPlaybackClock(message.data.current_time, typeof message?.data?.is_paused === "boolean" ? message.data.is_paused : null);
         } else if (typeof message?.data?.is_paused === "boolean") {

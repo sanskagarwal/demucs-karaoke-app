@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from config import settings
 from database import get_db
 from models import (
+    MediaItem,
     PlayHistoryResponse,
     QueueItem,
     QueueItemCreate,
@@ -26,6 +27,7 @@ from services.processing_task_service import processing_task_service, task_execu
 from services.auth_service import ADMIN_SESSION_COOKIE
 from services.queue_service import QueueService
 from services.websocket_manager import (
+    LYRICS_OFFSET_LIMIT_MS,
     STAGE_PITCH_SEMITONES_LIMIT,
     STAGE_TEMPO_MAX,
     STAGE_TEMPO_MIN,
@@ -629,7 +631,7 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
 
                 command = payload.get("command")
                 source = payload.get("source", "unknown")
-                if command not in {"play", "pause", "skip", "seek", "seek_relative", "resync", "set_vocals_enabled", "set_vocals_volume", "set_pitch", "set_tempo", "set_lyrics_enabled", "set_background_media_enabled", "apply_lyrics_settings"}:
+                if command not in {"play", "pause", "skip", "seek", "seek_relative", "resync", "set_vocals_enabled", "set_vocals_volume", "set_pitch", "set_tempo", "set_lyrics_offset", "set_lyrics_enabled", "set_background_media_enabled", "apply_lyrics_settings"}:
                     await manager.send_personal_message(
                         {
                             "type": "error",
@@ -919,6 +921,34 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
                         )
                         continue
                     await manager.set_stage_tempo(tempo=float(raw_tempo), source=source)
+                elif command == "set_lyrics_offset":
+                    raw_offset = payload.get("lyrics_offset_ms")
+                    if (
+                        not isinstance(raw_offset, int)
+                        or isinstance(raw_offset, bool)
+                        or abs(raw_offset) > LYRICS_OFFSET_LIMIT_MS
+                    ):
+                        await _send_ws_error(
+                            websocket,
+                            f"set_lyrics_offset requires integer lyrics_offset_ms within ±{LYRICS_OFFSET_LIMIT_MS}",
+                        )
+                        continue
+                    current = queue_service.get_current_item(db)
+                    media_item = (
+                        db.query(MediaItem).filter(MediaItem.id == current.media_id).first()
+                        if current is not None
+                        else None
+                    )
+                    if media_item is None:
+                        await _send_ws_error(websocket, "No song is playing")
+                        continue
+                    media_item.lyrics_offset_ms = raw_offset
+                    db.commit()
+                    await manager.set_stage_lyrics_offset(
+                        media_id=media_item.id,
+                        offset_ms=raw_offset,
+                        source=source,
+                    )
                 elif command == "set_lyrics_enabled":
                     lyrics_enabled = payload.get("lyrics_enabled")
                     if not isinstance(lyrics_enabled, bool):

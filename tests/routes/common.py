@@ -108,6 +108,8 @@ def client():
         "current_time": 0.0,
         "pitch_semitones": 0,
         "tempo": 1.0,
+        "lyrics_offset_ms": 0,
+        "lyrics_offset_media_id": None,
     }
     with patch("routes.media_library.task_execution_coordinator.start"):
         yield TestClient(app)

@@ -596,6 +596,8 @@ class KaraokeService:
                 use_synced_lyrics=True,
                 cancel_event=cancel_event,
             )
+            media_item.lyrics_auto = True
+            db.commit()
         except Exception as exc:
             logger.warning("Auto lyrics failed media_id=%s: %s", media_item.id, exc)
 
