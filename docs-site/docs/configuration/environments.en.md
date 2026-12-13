@@ -95,7 +95,7 @@ These variables control how the main application connects to and requests work f
 | `DEMUCS_API_URL` | `http://localhost:8001` | URL of the Demucs service. In Docker Compose this is commonly `http://demucs:8001`; for a remote service, use its reachable HTTP URL. |
 | `DEMUCS_API_KEY` | empty | Optional shared API key. Set the same value on the main application and Demucs service when the service is exposed beyond a trusted network. |
 | `DEMUCS_MODEL` | `htdemucs` | Demucs model requested for vocal separation. |
-| `DEMUCS_DEVICE` | `cuda` | Processing device requested from Demucs. Use `cpu` when CUDA is unavailable. |
+| `DEMUCS_DEVICE` | `cuda` | Processing device requested from Demucs: `cuda`, `mps` (Apple Silicon), or `cpu`. |
 | `DEMUCS_OUTPUT_FORMAT` | `mp3` | Output format requested from Demucs. Supported values are `mp3` and `wav`. |
 | `DEMUCS_MP3_BITRATE` | `320` | MP3 bitrate in kbps when the selected output format is MP3. |
 | `SEPARATION_BACKEND` | `demucs` | Separation backend requested from Demucs. Supported values are `demucs` and `sherpa_spleeter`. |
@@ -161,7 +161,7 @@ These variables configure the separate GPU or CPU processing service. Variables 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `DEMUCS_MODEL` | `htdemucs` | Demucs model loaded by the service. |
-| `DEMUCS_DEVICE` | `cuda` | Device used by the service. Use `cpu` for CPU-only processing. |
+| `DEMUCS_DEVICE` | `cuda` | Device used by the service: `cuda`, `mps` (Apple Silicon; WhisperX falls back to CPU), or `cpu`. |
 | `DEMUCS_OUTPUT_FORMAT` | `wav` | Default output format produced by the service. |
 | `DEMUCS_MP3_BITRATE` | `320` | MP3 bitrate in kbps when MP3 output is selected. |
 | `SEPARATION_BACKEND` | `demucs` | Default separation backend. Supported values are `demucs` and `sherpa_spleeter`. |

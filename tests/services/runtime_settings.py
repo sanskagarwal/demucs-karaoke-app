@@ -672,6 +672,25 @@ def test_runtime_settings_update_settings_accepts_demucs_advanced_fields():
         settings.ytdlp_video_codec = original_ytdlp_video_codec
         settings.ffmpeg_audio_codec = original_ffmpeg_audio_codec
 
+def test_runtime_settings_update_settings_accepts_mps_device():
+    """Apple Silicon hosts can request the MPS device for Demucs."""
+    service = RuntimeSettingsService()
+    original_device = settings.demucs_device
+    try:
+        with patch.object(
+            RuntimeSettingsService,
+            "get_demucs_health",
+            return_value=DemucsHealthResponse(
+                api_url="http://127.0.0.1:8001",
+                healthy=True,
+                detail="Demucs service is healthy",
+            ),
+        ):
+            result = service.update_settings(RuntimeSettingsUpdateRequest(demucs_device="MPS"))
+        assert result.demucs_device == "mps"
+    finally:
+        settings.demucs_device = original_device
+
 def test_runtime_settings_update_settings_rejects_invalid_demucs_fields():
     """Runtime settings should validate demucs advanced fields."""
     service = RuntimeSettingsService()

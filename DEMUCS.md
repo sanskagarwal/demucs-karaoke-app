@@ -124,7 +124,7 @@ curl -X POST "http://<demucs-host>:8001/gc?mode=adaptive"
 Input: multipart file upload (`file` field, audio input from Linux backend).  
 Optional multipart form fields for per-request stateless config:
 - `model` (string, default `htdemucs`)
-- `device` (`cuda|cpu`, default `cuda`)
+- `device` (`cuda|cpu|mps`, default `cuda`)
 - `output_format` (`wav|mp3`, default `wav`)
 - `mp3_bitrate` (int 64-320, used only when `output_format=mp3`, default `320`)
 
@@ -199,6 +199,10 @@ curl -X POST http://<demucs-host>:8001/separate \
 
 #### CUDA behavior
 - If `device=cuda` is requested and CUDA is unavailable on the host, the API fails fast with HTTP `503` and a clear error message.
+
+#### MPS behavior (Apple Silicon)
+- `device=mps` runs Demucs on the Apple GPU. If MPS is unavailable on the host, the API fails fast with HTTP `503`.
+- WhisperX has no MPS backend, so lyrics alignment/transcription runs on CPU when `device=mps`.
 
 ## Runbook (Windows)
 

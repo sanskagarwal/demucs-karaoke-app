@@ -1913,3 +1913,52 @@ def test_separate_endpoint_cuda_unavailable_fails_fast(monkeypatch):
 
     assert response.status_code == 503
     assert response.json()["detail"] == "CUDA requested but unavailable on Demucs host"
+
+
+def test_separate_endpoint_mps_unavailable_fails_fast(monkeypatch):
+    monkeypatch.setattr(demucs_app, "_mps_available", lambda: False)
+    client = TestClient(demucs_app.app)
+    response = client.post(
+        "/separate",
+        data={"device": "mps"},
+        files={"file": ("input.wav", b"audio", "audio/wav")},
+    )
+
+    assert response.status_code == 503
+    assert response.json()["detail"] == "MPS requested but unavailable on Demucs host"
+
+
+def test_validated_config_accepts_mps_when_available(monkeypatch):
+    monkeypatch.setattr(demucs_app, "_mps_available", lambda: True)
+    monkeypatch.setattr(demucs_app, "_cuda_available", lambda: False)
+
+    config = demucs_app._validated_config("htdemucs", "mps", "mp3", 320, lyrics_text="hello")
+
+    assert config.device == "mps"
+
+
+def test_whisperx_runs_on_cpu_when_mps_requested(monkeypatch):
+    whisperx_pipeline = importlib.import_module("demucs_svc.whisperx_pipeline")
+    calls: list[tuple[str, str, object]] = []
+
+    class FakeWhisperX:
+        @staticmethod
+        def load_model(model_name, **kwargs):
+            calls.append(("transcription", model_name, kwargs))
+            return object()
+
+        @staticmethod
+        def load_align_model(language_code, device):
+            calls.append(("align", language_code, device))
+            return object(), {}
+
+    monkeypatch.setattr(whisperx_pipeline, "whisperx", FakeWhisperX)
+    whisperx_pipeline._TRANSCRIPTION_MODEL_CACHE.clear()
+    whisperx_pipeline._ALIGN_MODEL_CACHE.clear()
+
+    whisperx_pipeline.preload_models("transcription=tiny,align=en", device="mps")
+
+    assert calls == [
+        ("transcription", "tiny", {"device": "cpu", "compute_type": "float32"}),
+        ("align", "en", "cpu"),
+    ]

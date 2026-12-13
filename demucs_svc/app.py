@@ -201,11 +201,19 @@ async def _enforce_api_key(request: Request, call_next):
 
 
 def _cuda_available() -> bool:
+    return _torch_probe("torch.cuda.is_available()")
+
+
+def _mps_available() -> bool:
+    return _torch_probe("torch.backends.mps.is_available()")
+
+
+def _torch_probe(expression: str) -> bool:
     probe = subprocess.run(
         [
             sys.executable,
             "-c",
-            "import torch;print('1' if torch.cuda.is_available() else '0')",
+            f"import torch;print('1' if {expression} else '0')",
         ],
         capture_output=True,
         text=True,
@@ -1304,7 +1312,7 @@ def _shutdown_job_executor() -> None:
 
 def _validated_config(
     model: str,
-    device: Literal["cuda", "cpu"],
+    device: Literal["cuda", "cpu", "mps"],
     output_format: Literal["wav", "mp3"],
     mp3_bitrate: int | None,
     lyrics_text: str | None = None,
@@ -1354,6 +1362,8 @@ def _validated_config(
                 else "CUDA requested for WhisperX but unavailable on separation host"
             ),
         )
+    if config.device == "mps" and config.separation_backend == "demucs" and not _mps_available():
+        raise HTTPException(status_code=503, detail="MPS requested but unavailable on Demucs host")
     if config.separation_backend == "sherpa_spleeter":
         readiness = _provider_for("sherpa_spleeter").readiness(
             config.sherpa_spleeter_model
@@ -1435,7 +1445,7 @@ def metrics():
 @app.post("/whisperx/preload", response_model=WhisperXPreloadResponse)
 def preload_whisperx(
     whisperx_preload_models: str | None = Form(DEFAULT_WHISPERX_PRELOAD_MODELS),
-    device: Literal["cuda", "cpu"] = Form(DEFAULT_DEMUCS_DEVICE),
+    device: Literal["cuda", "cpu", "mps"] = Form(DEFAULT_DEMUCS_DEVICE),
     compute_type: str | None = Form(None),
 ):
     if not whisperx_preload_models or not whisperx_preload_models.strip():
@@ -1466,7 +1476,7 @@ async def create_job(
     request: Request,
     file: UploadFile = File(...),
     model: str = Form(DEFAULT_DEMUCS_MODEL),
-    device: Literal["cuda", "cpu"] = Form(DEFAULT_DEMUCS_DEVICE),
+    device: Literal["cuda", "cpu", "mps"] = Form(DEFAULT_DEMUCS_DEVICE),
     output_format: Literal["wav", "mp3"] = Form(DEFAULT_OUTPUT_FORMAT),
     mp3_bitrate: int | None = Form(None),
     lyrics_text: str | None = Form(None),
@@ -1530,7 +1540,7 @@ async def create_alignment_job(
     request: Request,
     file: UploadFile = File(...),
     model: str = Form(DEFAULT_DEMUCS_MODEL),
-    device: Literal["cuda", "cpu"] = Form(DEFAULT_DEMUCS_DEVICE),
+    device: Literal["cuda", "cpu", "mps"] = Form(DEFAULT_DEMUCS_DEVICE),
     output_format: Literal["wav", "mp3"] = Form(DEFAULT_OUTPUT_FORMAT),
     mp3_bitrate: int | None = Form(None),
     lyrics_text: str | None = Form(None),
@@ -1824,7 +1834,7 @@ def cleanup_io():
 async def separate(
     file: UploadFile = File(...),
     model: str = Form(DEFAULT_DEMUCS_MODEL),
-    device: Literal["cuda", "cpu"] = Form(DEFAULT_DEMUCS_DEVICE),
+    device: Literal["cuda", "cpu", "mps"] = Form(DEFAULT_DEMUCS_DEVICE),
     output_format: Literal["wav", "mp3"] = Form(DEFAULT_OUTPUT_FORMAT),
     mp3_bitrate: int | None = Form(None),
     lyrics_text: str | None = Form(None),

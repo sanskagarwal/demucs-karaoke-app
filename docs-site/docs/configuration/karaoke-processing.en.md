@@ -45,7 +45,7 @@ The default is `fp16`. Choose `int8`, `fp16`, or `fp32`. The `int8` model is the
 
 ### Device
 
-The device used for separation. Choose `cuda` or `cpu`, depending on the Demucs service's capabilities.
+The device used for separation. Choose `cuda`, `mps` (Apple Silicon GPU), or `cpu`, depending on the Demucs service's capabilities. With `mps`, WhisperX lyrics alignment runs on CPU.
 
 - If `cuda` is selected but the Demucs service does not support it, or uses the CPU-only Sherpa+Spleeter backend, separation falls back to the CPU.
 

@@ -60,6 +60,11 @@ class ParsedLyricSegment:
     end: float
 
 
+def whisperx_device(device: str) -> str:
+    """WhisperX's faster-whisper backend has no Apple MPS support, so MPS hosts run WhisperX on CPU."""
+    return "cpu" if device == "mps" else device
+
+
 def _normalize_compute_type(device: str, compute_type: str | None) -> str:
     if compute_type:
         return compute_type
@@ -324,6 +329,7 @@ def preload_models(
 ) -> list[str]:
     if whisperx is None:
         return []
+    device = whisperx_device(device)
     loaded_entries: list[str] = []
     for kind, value in _parse_preload_entries(preload_models):
         loaded_entries.append(f"{kind}={value}")
@@ -488,6 +494,7 @@ def align_lyrics(
 ) -> list[dict[str, Any]]:
     if whisperx is None:
         raise RuntimeError("WhisperX is not installed in this environment")
+    device = whisperx_device(device)
 
     if progress_callback is not None:
         progress_callback("whisperx_loading_audio", 5, "indeterminate")

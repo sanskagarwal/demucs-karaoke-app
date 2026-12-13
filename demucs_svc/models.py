@@ -34,7 +34,7 @@ class SeparateConfig(BaseModel):
     separation_backend: Literal["demucs", "sherpa_spleeter"] = DEFAULT_SEPARATION_BACKEND
     sherpa_spleeter_model: Literal["fp16", "int8", "fp32"] = DEFAULT_SHERPA_SPLEETER_MODEL
     model: str = DEFAULT_DEMUCS_MODEL
-    device: Literal["cuda", "cpu"] = DEFAULT_DEMUCS_DEVICE
+    device: Literal["cuda", "cpu", "mps"] = DEFAULT_DEMUCS_DEVICE
     output_format: Literal["wav", "mp3"] = DEFAULT_OUTPUT_FORMAT
     mp3_bitrate: int | None = Field(default=None, ge=64, le=320)
     lyrics_text: str | None = None

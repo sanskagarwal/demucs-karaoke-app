@@ -41,7 +41,7 @@ _settings_write_lock = Lock()
 
 class RuntimeSettingsService:
     """Manage runtime-editable settings and apply them in-process."""
-    ALLOWED_DEMUCS_DEVICES = {"cuda", "cpu"}
+    ALLOWED_DEMUCS_DEVICES = {"cuda", "cpu", "mps"}
     ALLOWED_DEMUCS_OUTPUT_FORMATS = {"wav", "mp3"}
     ALLOWED_SEPARATION_BACKENDS = {"demucs", "sherpa_spleeter"}
     ALLOWED_SHERPA_SPLEETER_MODELS = {"fp16", "int8", "fp32"}
