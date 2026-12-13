@@ -138,6 +138,8 @@ class Settings(BaseSettings):
     lyrics_provider_primary: str = "musixmatch"
     # JSON list of {"name", "enabled"} in fallback order; empty = discovery order.
     lyrics_provider_order: str = ""
+    # Convert Devanagari (Hindi) lyrics to romanized Hinglish for display and alignment.
+    lyrics_romanize_hindi: bool = True
     ffmpeg_path: str = "ffmpeg"
     ffmpeg_audio_codec: str = ""
 

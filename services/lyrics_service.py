@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from config import settings
+from services.hinglish_service import contains_devanagari, romanize_devanagari
 from services.lyrics_inference import YouTubeTitleInferrer
 from services.lyrics_provider_loader import load_custom_lyrics_providers
 from services.lyrics_provider_config import (
@@ -185,6 +186,8 @@ class LyricsService:
             inferred_song = replace(inferred_song, duration=duration)
         plan = self.build_provider_plan()
         payload, _trace = await self._resolver.resolve(inferred_song, plan)
+        if payload is not None and settings.lyrics_romanize_hindi:
+            payload = self._romanize_hindi_payload(payload)
         if payload is not None:
             logger.info(
                 "Lyrics resolved provider=%s score=%s source=%s title=%r artist=%r synced=%s alternatives=%s",
@@ -228,6 +231,22 @@ class LyricsService:
         """
         payload = await self.resolve_lyrics(title=title, artist=artist, youtube_title=youtube_title, infer=infer)
         return payload.lyrics if payload else None
+
+    @staticmethod
+    def _romanize_hindi_payload(payload: LyricsPayload) -> LyricsPayload:
+        if not contains_devanagari(payload.lyrics) and not any(
+            contains_devanagari(alternative.lyrics) for alternative in payload.alternatives
+        ):
+            return payload
+        logger.info("Romanizing Hindi lyrics to Hinglish provider=%s", payload.provider)
+        return replace(
+            payload,
+            lyrics=romanize_devanagari(payload.lyrics),
+            alternatives=tuple(
+                replace(alternative, lyrics=romanize_devanagari(alternative.lyrics))
+                for alternative in payload.alternatives
+            ),
+        )
 
     def parse_lyrics_to_lines(self, lyrics: str) -> list[str]:
         """Parse lyrics text into individual lines."""
