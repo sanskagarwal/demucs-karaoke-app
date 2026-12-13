@@ -21,7 +21,7 @@ from services.youtube_service import YouTubeService
 
 logger = logging.getLogger(__name__)
 
-MAX_PREP_SONGS = 50
+MAX_PREP_SONGS = 500
 MAX_QUERY_LENGTH = 200
 TASK_POLL_SECONDS = 3.0
 SEARCH_CANDIDATES = 8
