@@ -369,11 +369,15 @@ class QueueService:
         ]
 
     def move_queue_item(
-        self, db: Session, item_id: int, direction: str
+        self, db: Session, item_id: int, direction: str, *, index: int | None = None
     ) -> QueueItemResponse:
-        """Move an active queue item up, down, or to the top of the non-playing order."""
-        if direction not in {"up", "down", "top"}:
-            raise ValueError("direction must be 'up', 'down' or 'top'")
+        """Move an active queue item within the non-playing order (step, top, bottom, or to an index)."""
+        if direction not in {"up", "down", "top", "bottom", "to"}:
+            raise ValueError("direction must be 'up', 'down', 'top', 'bottom' or 'to'")
+        if direction == "bottom":
+            direction, index = "to", None
+        elif direction == "to" and index is None:
+            raise ValueError("index is required when direction is 'to'")
 
         for _attempt in range(2):
             items = self._get_active_queue_items(db)
@@ -393,10 +397,26 @@ class QueueService:
             if movable_index is None:
                 raise ValueError(f"Queue item not found: {item_id}")
 
-            active_index_by_id = {candidate.id: index for index, candidate in enumerate(items)}
+            active_index_by_id = {candidate.id: position for position, candidate in enumerate(items)}
 
             try:
-                if direction in {"up", "top"}:
+                if direction == "to":
+                    others = [candidate for candidate in items if candidate.id != item.id]
+                    other_movable = [candidate for candidate in others if candidate.status != QueueStatus.PLAYING]
+                    target = len(other_movable) if index is None else min(index, len(other_movable))
+                    if target == movable_index:
+                        return self._to_response(item)
+                    if target == len(other_movable):
+                        item.position = self.append_to_end(db)
+                    else:
+                        anchor = other_movable[target]
+                        anchor_index = others.index(anchor)
+                        before_item = others[anchor_index - 1] if anchor_index > 0 else None
+                        if before_item is None:
+                            item.position = self.add_to_front(db)
+                        else:
+                            item.position = self.insert_between(db, before_item.position, anchor.position)
+                elif direction in {"up", "top"}:
                     if movable_index == 0:
                         raise ValueError("Item is already at the top of the queue")
                     previous_item = movable_items[0 if direction == "top" else movable_index - 1]

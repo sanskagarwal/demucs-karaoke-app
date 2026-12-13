@@ -193,19 +193,6 @@ def test_queue_lyrics_page_loads(client):
     assert 'id="lyrics-downgrade-btn"' in response.text
     assert 'id="lyrics-upgrade-hint"' in response.text
 
-def test_queue_page_admin_shows_queue_as_controls(client):
-    """Admin queue page should expose queue-as device controls and modal."""
-    authenticate_admin_client(client)
-
-    response = client.get("/queue")
-
-    assert response.status_code == 200
-    assert 'id="queue-as-settings-panel"' in response.text
-    assert 'id="queue-as-enabled-toggle"' in response.text
-    assert 'id="queue-as-modal"' in response.text
-    assert 'id="queue-config-queue-as-panel"' in response.text
-    assert response.text.index('id="queue-as-settings-panel"') < response.text.index('id="search-results"')
-
 def test_queue_page_renders_simplified_chinese_locale(client):
     """Queue page should use the selected frontend locale cookie."""
     client.cookies.set(LOCALE_COOKIE, "zh-CN")

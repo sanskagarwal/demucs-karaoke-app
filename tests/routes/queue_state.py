@@ -245,6 +245,32 @@ def test_move_queue_item_reorders_queue_for_admin(client):
     assert response.status_code == 400
 
 
+def test_move_queue_item_to_bottom_and_to_index(client):
+    """The action sheet's Move to end and drag-and-drop land songs where asked, ignoring the playing song."""
+    authenticate_admin_client(client)
+    ids = {
+        title: client.post("/api/queue/", json={"youtube_id": f"drag-{title}", "title": title, "is_karaoke": False}).json()["id"]
+        for title in ("Playing", "A", "B", "C")
+    }
+    with TestingSessionLocal() as db:
+        db.query(QueueItem).filter(QueueItem.id == ids["Playing"]).first().status = QueueStatus.PLAYING
+        db.commit()
+
+    def titles():
+        return [item["title"] for item in client.get("/api/queue/").json()]
+
+    assert client.post(f"/api/queue/{ids['A']}/move", json={"direction": "bottom"}).status_code == 200
+    assert titles() == ["Playing", "B", "C", "A"]
+
+    assert client.post(f"/api/queue/{ids['A']}/move", json={"direction": "to", "index": 1}).status_code == 200
+    assert titles() == ["Playing", "B", "A", "C"]
+
+    assert client.post(f"/api/queue/{ids['C']}/move", json={"direction": "to", "index": 0}).status_code == 200
+    assert titles() == ["Playing", "C", "B", "A"]
+
+    assert client.post(f"/api/queue/{ids['C']}/move", json={"direction": "to"}).status_code == 400
+
+
 def test_drag_reorder_route_is_not_available(client):
     """Queue reordering is intentionally limited to the move-arrow endpoint."""
     created = client.post(

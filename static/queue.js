@@ -90,20 +90,6 @@ const queueConfigModalBackdrop = document.getElementById('queue-config-modal-bac
 const queueConfigCloseBtn = document.getElementById('queue-config-close-btn');
 const queueConfigCancelBtn = document.getElementById('queue-config-cancel-btn');
 const queueConfigConfirmBtn = document.getElementById('queue-config-confirm-btn');
-const queueConfigQueueAsPanel = document.getElementById('queue-config-queue-as-panel');
-const queueConfigQueueAsCheckbox = document.getElementById('queue-config-queue-as-checkbox');
-const queueConfigQueueAsInput = document.getElementById('queue-config-queue-as-input');
-const queueConfigQueueAsSuggestions = document.getElementById('queue-config-queue-as-suggestions');
-const queueAsSettingsPanel = document.getElementById('queue-as-settings-panel');
-const queueAsEnabledToggle = document.getElementById('queue-as-enabled-toggle');
-const queueAsCurrentLabel = document.getElementById('queue-as-current-label');
-const queueAsModal = document.getElementById('queue-as-modal');
-const queueAsModalBackdrop = document.getElementById('queue-as-modal-backdrop');
-const queueAsCloseBtn = document.getElementById('queue-as-close-btn');
-const queueAsCancelBtn = document.getElementById('queue-as-cancel-btn');
-const queueAsConfirmBtn = document.getElementById('queue-as-confirm-btn');
-const queueAsInput = document.getElementById('queue-as-input');
-const queueAsSuggestions = document.getElementById('queue-as-suggestions');
 const queueConfigSongThumb = document.getElementById('queue-config-song-thumb');
 const queueConfigSongTitle = document.getElementById('queue-config-song-title');
 const queueConfigSongChannel = document.getElementById('queue-config-song-channel');
@@ -121,9 +107,6 @@ const queueConfigMaxLineLengthCjkInput = document.getElementById('queue-config-m
 const queueConfigLyricsLanguageInput = document.getElementById('queue-config-lyrics-language-code');
 const queueToast = document.getElementById('queue-toast');
 const queueToastText = document.getElementById('queue-toast-text');
-const QUEUE_AS_ENABLED_STORAGE_KEY = 'karaoke.queueAs.enabled';
-const QUEUE_AS_LAST_NAME_STORAGE_KEY = 'karaoke.queueAs.lastName';
-const QUEUE_AS_LAST_GUEST_ID_STORAGE_KEY = 'karaoke.queueAs.lastGuestId';
 const QUEUE_LYRICS_PRESETS_API = appUrl('/api/lyrics-presets/');
 const QUEUE_CONFIRM_DEFAULT_HTML = `<span class="material-symbols-outlined text-base" style="font-variation-settings: 'FILL' 1">add_circle</span>${t('common.add_to_queue')}`;
 const QUEUE_CONFIRM_LOADING_HTML = `<span class="material-symbols-outlined animate-spin text-base">sync</span>${t('lyrics.searching_providers')}`;
@@ -168,12 +151,13 @@ let modalProcessLyricsLinesAutoEnabled = false;
 let modalConfigInitializing = false;
 let queueToastTimer = null;
 let queuePresenceUsers = [];
-let queueAsEnabled = false;
-let queueAsModalResolver = null;
-let queueConfigSelectedQueueAsGuestId = null;
 let currentQueueState = [];
+let queueHistoryExpanded = false;
+let queueDragState = null;
+let queueDragPending = null;
+let queueRenderPendingAfterDrag = false;
+let queueSuppressNextClick = false;
 let queueStateLoaded = false;
-let selectedQueueItemId = null;
 let refreshInterval = null;
 let queueRecoveryTimeout = null;
 let queueRefreshPromise = null;
@@ -188,10 +172,6 @@ function getCookieValue(name) {
 
 function sanitizePresenceValue(value, maxLength = 80) {
     return String(value || '').replace(/\s+/g, ' ').trim().slice(0, maxLength);
-}
-
-function sanitizeQueueAsName(value) {
-    return sanitizePresenceValue(value, 40);
 }
 
 function setCookieValue(name, value, maxAge = 31536000) {
@@ -228,240 +208,6 @@ function getCurrentSingerName() {
     return cookieName || datasetName || labelName || t('common.guest');
 }
 
-function setLocalStorageValue(key, value) {
-    try {
-        localStorage.setItem(key, value);
-    } catch (_) {
-        // Keep queue interactions functional when storage is unavailable.
-    }
-}
-
-function getLocalStorageValue(key, fallback = null) {
-    try {
-        const value = localStorage.getItem(key);
-        return value === null ? fallback : value;
-    } catch (_) {
-        return fallback;
-    }
-}
-
-function getQueueAsLastName() {
-    return sanitizeQueueAsName(getLocalStorageValue(QUEUE_AS_LAST_NAME_STORAGE_KEY, '') || '');
-}
-
-function getQueueAsLastGuestId() {
-    return sanitizePresenceValue(getLocalStorageValue(QUEUE_AS_LAST_GUEST_ID_STORAGE_KEY, '') || '');
-}
-
-function setQueueAsSelection(name, guestId = null) {
-    const normalized = sanitizeQueueAsName(name);
-    if (normalized) {
-        setLocalStorageValue(QUEUE_AS_LAST_NAME_STORAGE_KEY, normalized);
-    }
-    const normalizedGuestId = sanitizePresenceValue(guestId);
-    if (normalizedGuestId) {
-        setLocalStorageValue(QUEUE_AS_LAST_GUEST_ID_STORAGE_KEY, normalizedGuestId);
-    } else {
-        try {
-            localStorage.removeItem(QUEUE_AS_LAST_GUEST_ID_STORAGE_KEY);
-        } catch (_) {
-            // Storage is optional for queue interactions.
-        }
-    }
-    return {
-        name: normalized,
-        guestId: normalizedGuestId || null,
-    };
-}
-
-function updateQueueAsCurrentLabel(nameOverride = null) {
-    if (!queueAsCurrentLabel) {
-        return;
-    }
-    const name = sanitizeQueueAsName(nameOverride ?? getQueueAsLastName());
-    if (name) {
-        queueAsCurrentLabel.textContent = t('queue.queue_as_current', { name });
-    } else {
-        queueAsCurrentLabel.textContent = t('queue.queue_as_current_none');
-    }
-}
-
-function updateQueueAsToggleUi() {
-    if (!queueAsEnabledToggle) {
-        return;
-    }
-    queueAsEnabledToggle.checked = queueAsEnabled;
-}
-
-function readQueueAsEnabledSetting() {
-    const raw = getLocalStorageValue(QUEUE_AS_ENABLED_STORAGE_KEY, 'false');
-    return raw === 'true';
-}
-
-function writeQueueAsEnabledSetting(enabled) {
-    setLocalStorageValue(QUEUE_AS_ENABLED_STORAGE_KEY, enabled ? 'true' : 'false');
-}
-
-function getQueueAsSuggestions() {
-    const unique = new Map();
-    queuePresenceUsers.forEach((user) => {
-        const normalized = sanitizeQueueAsName(user?.display_name);
-        if (!normalized) {
-            return;
-        }
-        const guestId = sanitizePresenceValue(user?.guest_id);
-        if (!guestId) {
-            return;
-        }
-        const key = guestId.toLowerCase();
-        if (!unique.has(key)) {
-            unique.set(key, {
-                name: normalized,
-                guestId,
-            });
-        }
-    });
-    return Array.from(unique.values());
-}
-
-function renderQueueAsSuggestions(targetElement = queueAsSuggestions) {
-    if (!targetElement) {
-        return;
-    }
-    const suggestions = getQueueAsSuggestions();
-    if (!suggestions.length) {
-        targetElement.innerHTML = `<p class="text-xs text-on-surface-variant">${escapeHtml(t('queue.queue_as_no_recent'))}</p>`;
-        return;
-    }
-    targetElement.innerHTML = suggestions.map(({ name, guestId }) => `
-        <button
-            type="button"
-            class="queue-as-suggestion-btn inline-flex items-center rounded-full bg-surface-container-highest px-3 py-1.5 text-xs font-semibold text-on-surface transition-colors hover:text-primary"
-            data-queue-as-name="${escapeHtml(name)}"
-            data-queue-as-guest-id="${escapeHtml(guestId)}"
-        >
-            ${escapeHtml(name)}
-        </button>
-    `).join('');
-}
-
-function closeQueueAsModal() {
-    if (!queueAsModal) {
-        return;
-    }
-    queueAsModal.classList.add('hidden');
-    queueAsModal.classList.remove('flex');
-    const queueConfigOpen = queueConfigModal && !queueConfigModal.classList.contains('hidden');
-    if (!queueConfigOpen) {
-        document.body.classList.remove('overflow-hidden');
-    }
-}
-
-function resolveQueueAsModal(value) {
-    const resolver = queueAsModalResolver;
-    queueAsModalResolver = null;
-    closeQueueAsModal();
-    if (resolver) {
-        resolver(value);
-    }
-}
-
-function openQueueAsModal(defaultSelection = {}) {
-    if (!queueAsModal) {
-        const fallbackName = sanitizeQueueAsName(defaultSelection?.name || '');
-        return Promise.resolve(fallbackName ? { name: fallbackName, guestId: null } : null);
-    }
-    renderQueueAsSuggestions();
-    if (queueAsInput) {
-        queueAsInput.value = sanitizeQueueAsName(defaultSelection?.name || '');
-        queueAsInput.dataset.selectedGuestId = sanitizePresenceValue(defaultSelection?.guestId || '');
-        window.setTimeout(() => queueAsInput.focus(), 60);
-    }
-    queueAsModal.classList.remove('hidden');
-    queueAsModal.classList.add('flex');
-    document.body.classList.add('overflow-hidden');
-
-    return new Promise((resolve) => {
-        queueAsModalResolver = resolve;
-    });
-}
-
-function initializeQueueAsSettings() {
-    if (!isAdminUser || !queueAsSettingsPanel) {
-        return;
-    }
-    queueAsEnabled = readQueueAsEnabledSetting();
-    updateQueueAsToggleUi();
-    updateQueueAsCurrentLabel();
-
-    queueAsEnabledToggle?.addEventListener('change', () => {
-        queueAsEnabled = Boolean(queueAsEnabledToggle.checked);
-        writeQueueAsEnabledSetting(queueAsEnabled);
-        updateQueueAsToggleUi();
-    });
-
-    queueAsSuggestions?.addEventListener('click', (event) => {
-        const button = event.target.closest('.queue-as-suggestion-btn');
-        if (!button || !queueAsInput) {
-            return;
-        }
-        queueAsInput.value = sanitizeQueueAsName(button.dataset.queueAsName);
-        queueAsInput.dataset.selectedGuestId = sanitizePresenceValue(button.dataset.queueAsGuestId);
-        queueAsInput.focus();
-    });
-
-    queueAsInput?.addEventListener('input', () => {
-        const selectedGuestId = sanitizePresenceValue(queueAsInput.dataset.selectedGuestId || '');
-        const selectedName = sanitizeQueueAsName(queueAsInput.value);
-        const matchingUser = queuePresenceUsers.find((user) => (
-            sanitizeQueueAsName(user?.display_name) === selectedName
-            && sanitizePresenceValue(user?.guest_id) === selectedGuestId
-        ));
-        if (!matchingUser) {
-            queueAsInput.dataset.selectedGuestId = '';
-        }
-    });
-
-    queueAsConfirmBtn?.addEventListener('click', () => {
-        const selectedName = sanitizeQueueAsName(queueAsInput?.value || '');
-        if (!selectedName) {
-            if (queueAsInput) {
-                queueAsInput.focus();
-            }
-            return;
-        }
-        const selection = setQueueAsSelection(
-            selectedName,
-            sanitizePresenceValue(queueAsInput?.dataset.selectedGuestId || '') || null,
-        );
-        updateQueueAsCurrentLabel(selection.name);
-        resolveQueueAsModal(selection.name ? selection : null);
-    });
-
-    const cancelQueueAs = () => resolveQueueAsModal(null);
-    queueAsCloseBtn?.addEventListener('click', cancelQueueAs);
-    queueAsCancelBtn?.addEventListener('click', cancelQueueAs);
-    queueAsModalBackdrop?.addEventListener('click', cancelQueueAs);
-}
-
-async function submitQueueItemWithQueueAs(selection, buttonElement, options = {}) {
-    if (!isAdminUser || !queueAsEnabled) {
-        return submitQueueItem(selection, buttonElement, options);
-    }
-    const queueAsSelection = await openQueueAsModal({
-        name: getQueueAsLastName() || getCurrentSingerName(),
-        guestId: getQueueAsLastGuestId() || null,
-    });
-    if (!queueAsSelection) {
-        return;
-    }
-    return submitQueueItem(selection, buttonElement, {
-        ...options,
-        queueAsName: queueAsSelection.name,
-        queueAsGuestId: queueAsSelection.guestId,
-    });
-}
-
 function renderPresenceList() {
     if (!queuePresenceList || !queuePresenceCount) {
         return;
@@ -481,12 +227,6 @@ function renderPresenceList() {
             ${user.connection_count > 1 ? `<span class="rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-primary">x${user.connection_count}</span>` : ''}
         </span>
     `).join('');
-    if (queueAsModal && !queueAsModal.classList.contains('hidden')) {
-        renderQueueAsSuggestions();
-    }
-    if (queueConfigModal && !queueConfigModal.classList.contains('hidden')) {
-        renderQueueAsSuggestions(queueConfigQueueAsSuggestions);
-    }
 }
 
 function upsertPresenceUser(user) {
@@ -768,14 +508,14 @@ searchResults.addEventListener('click', async (event) => {
 
     const selection = buildQueueSelection(resultElement, button);
     if (selection.source === 'local') {
-        await submitQueueItemWithQueueAs(selection, button, {
+        await submitQueueItem(selection, button, {
             isKaraoke: false,
             lyricsEnabled: false,
         });
         return;
     }
 
-    await submitQueueItemWithQueueAs(selection, button, getOneTapOptions(selection));
+    await submitQueueItem(selection, button, getOneTapOptions(selection));
 });
 
 searchBtn.addEventListener('click', performSearch);
@@ -1065,13 +805,7 @@ function syncQueueConfirmState() {
         || ['resolved', 'not_found', 'error', 'manual'].includes(lyricsState)
         || Boolean(lyricsManager?.getSubmissionText());
     const waiting = lyricsRequired && lyricsState === 'loading';
-    const queueAsRequired = isAdminUser
-        && queueAsEnabled
-        && modalSelection?.source !== 'local'
-        && Boolean(queueConfigQueueAsPanel)
-        && Boolean(queueConfigQueueAsCheckbox?.checked)
-        && !sanitizeQueueAsName(queueConfigQueueAsInput?.value || '');
-    const disabled = waiting || (lyricsRequired && !ready) || queueAsRequired;
+    const disabled = waiting || (lyricsRequired && !ready);
 
     queueConfigConfirmBtn.disabled = disabled;
     queueConfigConfirmBtn.setAttribute('aria-disabled', disabled ? 'true' : 'false');
@@ -1080,9 +814,7 @@ function syncQueueConfirmState() {
         ? t('queue.lyrics_resolving')
         : lyricsRequired && !ready
             ? t('queue.resolve_before_continue')
-            : queueAsRequired
-                ? t('queue.queue_as_required')
-                : t('queue.add_song_to_queue');
+            : t('queue.add_song_to_queue');
 
     queueConfigConfirmBtn.classList.toggle('bg-primary', !disabled);
     queueConfigConfirmBtn.classList.toggle('text-on-primary', !disabled);
@@ -1092,37 +824,9 @@ function syncQueueConfirmState() {
     queueConfigConfirmBtn.innerHTML = waiting ? QUEUE_CONFIRM_LOADING_HTML : QUEUE_CONFIRM_DEFAULT_HTML;
 }
 
-function syncQueueAsInQueueConfig() {
-    const inlineQueueAsEnabled = isAdminUser
-        && queueAsEnabled
-        && modalSelection?.source !== 'local'
-        && Boolean(queueConfigQueueAsPanel);
-    if (!queueConfigQueueAsPanel) {
-        return;
-    }
-    queueConfigQueueAsPanel.classList.toggle('hidden', !inlineQueueAsEnabled);
-    if (!inlineQueueAsEnabled) {
-        return;
-    }
-    renderQueueAsSuggestions(queueConfigQueueAsSuggestions);
-    if (queueConfigQueueAsCheckbox) {
-        queueConfigQueueAsCheckbox.checked = true;
-    }
-    if (queueConfigQueueAsInput) {
-        const current = sanitizeQueueAsName(queueConfigQueueAsInput.value);
-        if (!current) {
-            queueConfigQueueAsInput.value = getQueueAsLastName() || getCurrentSingerName();
-        }
-        if (!sanitizePresenceValue(queueConfigQueueAsInput.dataset.selectedGuestId || '')) {
-            queueConfigQueueAsInput.dataset.selectedGuestId = getQueueAsLastGuestId() || '';
-        }
-    }
-    queueConfigSelectedQueueAsGuestId = sanitizePresenceValue(queueConfigQueueAsInput?.dataset.selectedGuestId || '') || null;
-}
-
 async function openQueueConfigModal(resultElement, triggerButton) {
     if (!queueConfigModal || !queueConfigConfirmBtn) {
-        await submitQueueItemWithQueueAs(buildQueueSelection(resultElement, triggerButton), triggerButton, {
+        await submitQueueItem(buildQueueSelection(resultElement, triggerButton), triggerButton, {
             isKaraoke: false,
             lyricsEnabled: false,
         });
@@ -1172,11 +876,6 @@ async function openQueueConfigModal(resultElement, triggerButton) {
     queueConfigModal.classList.add('flex');
     document.body.classList.add('overflow-hidden');
 
-    if (queueConfigQueueAsInput) {
-        queueConfigQueueAsInput.value = getQueueAsLastName() || getCurrentSingerName();
-        queueConfigQueueAsInput.dataset.selectedGuestId = getQueueAsLastGuestId() || '';
-    }
-    queueConfigSelectedQueueAsGuestId = getQueueAsLastGuestId() || null;
     syncQueueConfigModalUi();
     modalConfigInitializing = false;
     window.setTimeout(() => {
@@ -1336,21 +1035,9 @@ function displaySearchResults(results) {
 }
 
 async function addToQueueFromModal(selection, buttonElement) {
-    const queueAsName = isAdminUser && queueAsEnabled && selection?.source !== 'local' && queueConfigQueueAsCheckbox?.checked
-        ? sanitizeQueueAsName(queueConfigQueueAsInput?.value || '')
-        : null;
-    const queueAsGuestId = queueAsName
-        ? sanitizePresenceValue(queueConfigQueueAsInput?.dataset.selectedGuestId || queueConfigSelectedQueueAsGuestId || '')
-        : '';
-    if (queueAsName) {
-        const queueAsSelection = setQueueAsSelection(queueAsName, queueAsGuestId || null);
-        updateQueueAsCurrentLabel(queueAsSelection.name);
-    }
     return submitQueueItem(selection, buttonElement, {
         isKaraoke: modalKaraokeEnabled,
         lyricsEnabled: Boolean(lyricsManager?.state.lyricsEnabled),
-        queueAsName,
-        queueAsGuestId,
     });
 }
 
@@ -1404,7 +1091,6 @@ function syncQueueConfigModalUi() {
         }
     }
     syncQueueConfigAlignControls();
-    syncQueueAsInQueueConfig();
 
     syncQueueConfirmState();
     if (modalAlignLyricsAutoEnabled && modalKaraokeEnabled && lyricsManager?.state.lyricsEnabled) {
@@ -1425,8 +1111,6 @@ async function submitQueueItem(selection, buttonElement, options = {}) {
     const mediaItemId = selection?.mediaItemId || null;
     const isKaraoke = Boolean(options.isKaraoke);
     const lyricsEnabled = Boolean(options.lyricsEnabled && isKaraoke && lyricsManager);
-    const queueAsName = sanitizeQueueAsName(options.queueAsName);
-    const queueAsGuestId = sanitizePresenceValue(options.queueAsGuestId);
     
     // Get title/artist from manager if available, otherwise fall back to selection
     const title = lyricsEnabled && lyricsManager.state.title 
@@ -1493,12 +1177,6 @@ async function submitQueueItem(selection, buttonElement, options = {}) {
             payload.auto_lyrics = true;
             if (selection?.durationSeconds) {
                 payload.duration_seconds = selection.durationSeconds;
-            }
-        }
-        if (queueAsName) {
-            payload.queue_as_name = queueAsName;
-            if (queueAsGuestId) {
-                payload.queue_as_guest_id = queueAsGuestId;
             }
         }
 
@@ -1622,49 +1300,6 @@ if (queueConfigLyricsToggle) {
     });
 }
 
-    if (queueConfigQueueAsSuggestions) {
-        queueConfigQueueAsSuggestions.addEventListener('click', (event) => {
-            const button = event.target.closest('.queue-as-suggestion-btn');
-            if (!button || !queueConfigQueueAsInput) {
-                return;
-            }
-            queueConfigQueueAsInput.value = sanitizeQueueAsName(button.dataset.queueAsName);
-            queueConfigQueueAsInput.dataset.selectedGuestId = sanitizePresenceValue(button.dataset.queueAsGuestId);
-            queueConfigSelectedQueueAsGuestId = sanitizePresenceValue(button.dataset.queueAsGuestId) || null;
-            queueConfigQueueAsInput.focus();
-            if (queueConfigQueueAsCheckbox) {
-                queueConfigQueueAsCheckbox.checked = true;
-            }
-            syncQueueConfirmState();
-        });
-    }
-
-    if (queueConfigQueueAsInput) {
-        queueConfigQueueAsInput.addEventListener('input', () => {
-            const selectedGuestId = sanitizePresenceValue(queueConfigQueueAsInput.dataset.selectedGuestId || '');
-            const selectedName = sanitizeQueueAsName(queueConfigQueueAsInput.value);
-            const matchingUser = queuePresenceUsers.find((user) => (
-                sanitizeQueueAsName(user?.display_name) === selectedName
-                && sanitizePresenceValue(user?.guest_id) === selectedGuestId
-            ));
-            if (!matchingUser) {
-                queueConfigQueueAsInput.dataset.selectedGuestId = '';
-                queueConfigSelectedQueueAsGuestId = null;
-            }
-            syncQueueConfirmState();
-        });
-    }
-
-    if (queueConfigQueueAsCheckbox) {
-        queueConfigQueueAsCheckbox.addEventListener('change', () => {
-            if (!queueConfigQueueAsCheckbox.checked && queueConfigQueueAsInput) {
-                queueConfigQueueAsInput.dataset.selectedGuestId = '';
-                queueConfigSelectedQueueAsGuestId = null;
-            }
-            syncQueueConfirmState();
-        });
-    }
-
 if (queueConfigConfirmBtn) {
     queueConfigConfirmBtn.addEventListener('click', async () => {
         if (!modalSelection) return;
@@ -1689,9 +1324,6 @@ queueList?.addEventListener('click', handleQueueItemCardClick);
 window.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && queueConfigModal && !queueConfigModal.classList.contains('hidden')) {
         closeQueueConfigModal();
-    }
-    if (event.key === 'Escape' && queueAsModal && !queueAsModal.classList.contains('hidden')) {
-        resolveQueueAsModal(null);
     }
 });
 
@@ -1747,67 +1379,171 @@ function updateQueueDisplay(queue) {
         return;
     }
 
-    const movableItems = queue.filter((item) => item.status !== 'playing');
-    const movableIndexById = new Map(movableItems.map((item, index) => [String(item.id), index]));
-    const playingItems = queue.filter((item) => item.status === 'playing');
-    const upcomingItems = queue.filter((item) => item.status !== 'playing');
+    if (queueDragState) {
+        queueRenderPendingAfterDrag = true;
+        return;
+    }
+    cancelQueueDragPending();
+
+    const layout = getQueueLayout(queue);
+    const hint = canEditQueue && layout.upcoming.length > 1
+        ? `<p class="px-1 text-[11px] text-on-surface-variant/70">${escapeHtml(t('queue.tap_hold_hint'))}</p>`
+        : '';
     queueList.innerHTML = `
-        ${playingItems.map((item) => renderQueueStageItem(item, movableIndexById, movableItems.length)).join('')}
-        ${upcomingItems.length ? `<p class="queue-section-label">${escapeHtml(t('queue.up_next'))}</p>${upcomingItems.map((item) => renderQueueStageItem(item, movableIndexById, movableItems.length)).join('')}` : ''}`;
+        ${layout.playing.map((item) => renderQueueStageItem(item, layout)).join('')}
+        ${layout.upcoming.length || layout.failed.length ? `<p class="queue-section-label">${escapeHtml(t('queue.up_next'))}</p>${hint}` : ''}
+        ${layout.upcoming.map((item) => renderQueueStageItem(item, layout)).join('')}
+        ${layout.failed.map((item) => renderQueueStageItem(item, layout)).join('')}`;
     window.KaraokeTaskProgress?.sync(queueList);
 }
 
-function renderQueueStageItem(item, movableIndexById, movableCount) {
+// Upcoming songs keep queue order; failed ones are shown last since they can't play.
+// "Next" marks the first ready song, because skip promotes the next ready song.
+function getQueueLayout(queue) {
+    const playing = queue.filter((item) => item.status === 'playing');
+    const movable = queue.filter((item) => item.status !== 'playing');
+    const upcoming = movable.filter((item) => item.status !== 'failed');
+    const failed = movable.filter((item) => item.status === 'failed');
+    const nextReady = upcoming.find((item) => item.status === 'ready');
+    return {
+        playing,
+        movable,
+        upcoming,
+        failed,
+        nextReadyId: nextReady ? String(nextReady.id) : null,
+        upcomingIndexById: new Map(upcoming.map((item, index) => [String(item.id), index])),
+    };
+}
+
+function renderQueueStageItem(item, layout) {
     const isPlaying = item.status === 'playing';
+    const isFailed = item.status === 'failed';
     const isProcessing = ['downloading', 'processing'].includes(item.status);
-    const canOpenTaskDetails = isAdminUser && isProcessing && Number.isFinite(Number(item.task_id));
-    const canOpenMediaDetails = isAdminUser && ['ready', 'completed'].includes(item.status) && Number.isFinite(Number(item.media_id));
-    const canSelect = canEditQueue && !isPlaying;
-    const isSelected = canSelect && String(selectedQueueItemId) === String(item.id);
     const thumbnail = escapeHtml(appUrl(item.thumbnail || '/static/karaoke-icon.png'));
-    const movableIndex = movableIndexById.get(String(item.id));
-    const moveControls = canEditQueue && !isPlaying ? `
+    const upcomingIndex = layout.upcomingIndexById.get(String(item.id));
+    const canReorder = canEditQueue && !isPlaying && !isFailed;
+    const moveControls = canReorder ? `
         <div class="queue-move-controls">
-            <button id="queue-move-up-${item.id}" class="queue-move-button" onclick="moveSong('${item.id}', 'up')" ${movableIndex === 0 ? 'disabled' : ''} title="${escapeHtml(t('queue.move_up'))}" aria-label="${escapeHtml(t('queue.move_up'))}"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_up</span></button>
-            <button id="queue-move-down-${item.id}" class="queue-move-button" onclick="moveSong('${item.id}', 'down')" ${movableIndex === movableCount - 1 ? 'disabled' : ''} title="${escapeHtml(t('queue.move_down'))}" aria-label="${escapeHtml(t('queue.move_down'))}"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_down</span></button>
+            <button id="queue-move-up-${item.id}" class="queue-move-button" onclick="moveSongStep('${item.id}', -1)" ${upcomingIndex === 0 ? 'disabled' : ''} title="${escapeHtml(t('queue.move_up'))}" aria-label="${escapeHtml(t('queue.move_up'))}"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_up</span></button>
+            <button id="queue-move-down-${item.id}" class="queue-move-button" onclick="moveSongStep('${item.id}', 1)" ${upcomingIndex === layout.upcoming.length - 1 ? 'disabled' : ''} title="${escapeHtml(t('queue.move_down'))}" aria-label="${escapeHtml(t('queue.move_down'))}"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_down</span></button>
         </div>` : '';
-    const statusHtml = isProcessing ? renderQueueProgressBlock(item) : !isPlaying ? renderQueueStatusChip(item) : '';
+    let statusHtml = '';
+    if (isProcessing) {
+        statusHtml = renderQueueProgressBlock(item);
+    } else if (!isPlaying && item.status !== 'ready') {
+        statusHtml = renderQueueStatusChip(item);
+    } else if (String(item.id) === layout.nextReadyId) {
+        statusHtml = `<span class="queue-status-chip queue-status-next"><span class="material-symbols-outlined text-[13px]">skip_next</span>${escapeHtml(t('queue.next_chip'))}</span>`;
+    }
     const isMine = isMyQueueItem(item);
-    const retryActionHtml = item.can_retry_task ? `
-        <button type="button" class="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-primary transition-colors hover:bg-primary/15 disabled:cursor-not-allowed disabled:opacity-60" onclick="retryTask('${item.task_id}', this)" title="${escapeHtml(t('common.retry'))}" aria-label="${escapeHtml(t('common.retry'))}"><span class="material-symbols-outlined text-[16px]">refresh</span><span>${escapeHtml(t('common.retry'))}</span></button>` : '';
-    const removeActionHtml = item.can_remove ? `
-        <button class="queue-row-action hover:text-error" onclick="removeSong('${item.id}')" title="${escapeHtml(t('queue.remove'))}" aria-label="${escapeHtml(t('queue.remove'))}"><span class="material-symbols-outlined text-[19px]">remove</span></button>` : '';
-    const cancelActionHtml = item.can_cancel_task ? `
-        <button class="queue-row-action text-error hover:bg-error/15" onclick="cancelTask('${item.task_id}', this)" title="${escapeHtml(t('queue.cancel_task'))}" aria-label="${escapeHtml(t('queue.cancel_task'))}"><span class="material-symbols-outlined text-[19px]">close</span></button>` : '';
-    const actionHtml = retryActionHtml + cancelActionHtml + (item.can_cancel_task ? '' : removeActionHtml);
-    const movableIndex0 = movableIndex === 0;
-    const pillClass = 'inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-xs font-bold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50';
-    const detailsButton = canOpenMediaDetails || canOpenTaskDetails ? `
-                    <button type="button" class="${pillClass} bg-surface-container-highest text-on-surface" onclick="${canOpenMediaDetails ? `openQueueMediaItem('${item.media_id}')` : `openQueueTaskInMedia('${item.task_id}')`}"><span class="material-symbols-outlined text-base">info</span>${escapeHtml(t('common.details'))}</button>` : '';
-    const selectionHtml = isSelected ? `
-                <div class="mt-2 flex flex-wrap gap-2">
-                    <button type="button" class="${pillClass} bg-primary text-on-primary" onclick="playQueueItemNow('${item.id}', this)" ${item.status === 'ready' ? '' : 'disabled'}><span class="material-symbols-outlined text-base">play_arrow</span>${escapeHtml(t('stage.play_now'))}</button>
-                    <button type="button" class="${pillClass} bg-surface-container-highest text-on-surface" onclick="moveSong('${item.id}', 'top')" ${movableIndex0 ? 'disabled' : ''}><span class="material-symbols-outlined text-base">vertical_align_top</span>${escapeHtml(t('queue.play_next'))}</button>${detailsButton}
-                </div>` : '';
     const lyricsLinkHtml = isPlaying ? `
                 <a href="${escapeHtml(appUrl('/queue/lyrics'))}" class="mt-2 inline-flex min-h-10 items-center gap-1 rounded-full bg-primary/15 px-3 text-xs font-bold text-primary transition-all active:scale-95"><span class="material-symbols-outlined text-base">lyrics</span>${escapeHtml(t('queue.lyrics_on_phone'))}</a>` : '';
+    const isTappable = getQueueItemActions(item, layout).length > 0;
     return `
-        <article class="queue-item queue-stage-item ${isPlaying ? 'queue-stage-item-playing' : ''} ${isMine ? 'is-mine' : ''} ${isSelected ? 'border-primary/40' : ''} ${canSelect || canOpenTaskDetails || canOpenMediaDetails ? 'cursor-pointer hover:border-primary/30' : ''}" data-id="${item.id}" data-media-id="${item.media_id ?? ''}" data-task-id="${item.task_id ?? ''}" data-status="${item.status}" data-processing-progress="${item.processing_progress ?? ''}" data-processing-label="${escapeHtml(item.processing_label || '')}">
+        <article class="queue-item queue-stage-item ${isPlaying ? 'queue-stage-item-playing' : ''} ${isMine ? 'is-mine' : ''} ${isFailed ? 'opacity-70' : ''} ${isTappable ? 'cursor-pointer' : ''}" data-id="${item.id}" data-media-id="${item.media_id ?? ''}" data-task-id="${item.task_id ?? ''}" data-status="${item.status}" data-draggable="${canReorder ? 'true' : 'false'}" data-processing-progress="${item.processing_progress ?? ''}" data-processing-label="${escapeHtml(item.processing_label || '')}">
             ${moveControls}
-            <div class="queue-cover ${isPlaying ? 'queue-cover-playing' : ''}"><img src="${thumbnail}" alt="${escapeHtml(item.title)}" class="h-full w-full object-cover" onerror="this.parentElement.innerHTML='<span class=\\'material-symbols-outlined text-2xl text-on-surface-variant\\'>music_note</span>'"></div>
+            <div class="queue-cover ${isPlaying ? 'queue-cover-playing' : ''}"><img src="${thumbnail}" alt="" draggable="false" class="pointer-events-none h-full w-full object-cover" onerror="this.parentElement.innerHTML='<span class=\\'material-symbols-outlined text-2xl text-on-surface-variant\\'>music_note</span>'"></div>
             <div class="min-w-0 flex-1">
                 <div class="flex min-w-0 items-center gap-2">
                     ${isPlaying ? '<span class="queue-playing-equalizer" aria-label="' + escapeHtml(t('queue.playing')) + '"><span></span><span></span><span></span></span>' : ''}
                     <h4 class="truncate font-headline text-base font-bold text-on-surface sm:text-lg">${escapeHtml(item.title)}</h4>
                     ${isPlaying ? `<span class="queue-status-chip queue-status-playing">${escapeHtml(t('queue.playing'))}</span>` : ''}
                 </div>
-                ${item.artist ? `<p class="mt-0.5 truncate text-sm text-on-surface-variant">${escapeHtml(item.artist)}</p>` : ''}
-                ${isMine ? `<p class="mt-1"><span class="queue-mine-chip">${escapeHtml(t('queue.you'))}</span></p>` : item.requested_by_name ? `<p class="mt-1 truncate text-[11px] font-medium text-on-surface-variant">${escapeHtml(t('queue.requested_by', { name: item.requested_by_name }))}</p>` : ''}
-                ${statusHtml}${selectionHtml}${lyricsLinkHtml}
+                ${isMine ? `<p class="mt-1"><span class="queue-mine-chip">${escapeHtml(t('queue.you'))}</span></p>` : item.requested_by_name ? `<p class="mt-0.5 truncate text-sm text-on-surface-variant">${escapeHtml(item.requested_by_name)}</p>` : item.artist ? `<p class="mt-0.5 truncate text-sm text-on-surface-variant">${escapeHtml(item.artist)}</p>` : ''}
+                ${statusHtml}${lyricsLinkHtml}
             </div>
-            <div class="flex shrink-0 items-center">${actionHtml}</div>
         </article>`;
 }
+
+function getQueueItemActions(item, layout) {
+    const actions = [];
+    const isPlaying = item.status === 'playing';
+    const upcomingIndex = layout.upcomingIndexById.get(String(item.id));
+    const isUpcoming = upcomingIndex !== undefined;
+    if (isPlaying) {
+        actions.push({ icon: 'lyrics', label: t('queue.lyrics_on_phone'), href: appUrl('/queue/lyrics'), primary: true });
+    }
+    if (canEditQueue && isUpcoming) {
+        if (item.status === 'ready') {
+            actions.push({ icon: 'play_arrow', label: t('stage.play_now'), primary: true, run: (button) => playQueueItemNow(item.id, button) });
+        }
+        if (upcomingIndex > 0) {
+            actions.push({ icon: 'vertical_align_top', label: t('queue.play_next'), run: () => moveSong(item.id, 'top') });
+        }
+        if (upcomingIndex < layout.upcoming.length - 1) {
+            actions.push({ icon: 'vertical_align_bottom', label: t('queue.move_to_end'), run: () => moveSong(item.id, 'bottom') });
+        }
+    }
+    if (item.can_retry_task) {
+        actions.push({ icon: 'refresh', label: t('common.retry'), primary: !actions.some((action) => action.primary), run: (button) => retryTask(item.task_id, button) });
+    }
+    if (item.can_cancel_task) {
+        actions.push({ icon: 'close', label: t('queue.cancel_task'), danger: true, run: (button) => cancelTask(item.task_id, button) });
+    } else if (item.can_remove && !isPlaying) {
+        actions.push({ icon: 'delete', label: t('queue.remove'), danger: true, run: () => removeSong(item.id) });
+    }
+    if (isAdminUser) {
+        const mediaId = Number(item.media_id);
+        const taskId = Number(item.task_id);
+        if (['ready', 'completed', 'playing'].includes(item.status) && Number.isFinite(mediaId) && mediaId > 0) {
+            actions.push({ icon: 'info', label: t('common.details'), run: () => openQueueMediaItem(mediaId) });
+        } else if (Number.isFinite(taskId) && taskId > 0) {
+            actions.push({ icon: 'info', label: t('common.details'), run: () => openQueueTaskInMedia(taskId) });
+        }
+    }
+    return actions;
+}
+
+const queueItemSheet = document.getElementById('queue-item-sheet');
+let queueItemSheetActions = [];
+
+function openQueueItemSheet(title, subtitle, actions) {
+    if (!queueItemSheet || !actions.length) {
+        return;
+    }
+    queueItemSheetActions = actions;
+    document.getElementById('queue-item-sheet-title').textContent = title || '';
+    document.getElementById('queue-item-sheet-subtitle').textContent = subtitle || '';
+    document.getElementById('queue-item-sheet-actions').innerHTML = actions.map((action, index) => {
+        const tone = action.primary ? 'queue-sheet-action-primary' : action.danger ? 'queue-sheet-action-danger' : '';
+        const body = `<span class="material-symbols-outlined">${action.icon}</span><span>${escapeHtml(action.label)}</span>`;
+        return action.href
+            ? `<a class="queue-sheet-action ${tone}" href="${escapeHtml(action.href)}">${body}</a>`
+            : `<button type="button" class="queue-sheet-action ${tone}" data-sheet-action="${index}">${body}</button>`;
+    }).join('');
+    queueItemSheet.classList.remove('hidden');
+    queueItemSheet.classList.add('flex');
+}
+
+function closeQueueItemSheet() {
+    if (!queueItemSheet) {
+        return;
+    }
+    queueItemSheet.classList.add('hidden');
+    queueItemSheet.classList.remove('flex');
+    queueItemSheetActions = [];
+}
+
+document.getElementById('queue-item-sheet-actions')?.addEventListener('click', async (event) => {
+    const button = event.target.closest('[data-sheet-action]');
+    const action = button ? queueItemSheetActions[Number(button.dataset.sheetAction)] : null;
+    if (!action?.run) {
+        return;
+    }
+    button.disabled = true;
+    try {
+        await action.run(button);
+    } finally {
+        closeQueueItemSheet();
+    }
+});
+document.getElementById('queue-item-sheet-backdrop')?.addEventListener('click', closeQueueItemSheet);
+document.getElementById('queue-item-sheet-cancel')?.addEventListener('click', closeQueueItemSheet);
+window.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && queueItemSheet && !queueItemSheet.classList.contains('hidden')) {
+        closeQueueItemSheet();
+    }
+});
 
 function openQueueTaskInMedia(taskId) {
     const numericTaskId = Number(taskId);
@@ -1834,6 +1570,10 @@ function handleQueueItemCardClick(event) {
     if (!queueList) {
         return;
     }
+    if (queueSuppressNextClick) {
+        queueSuppressNextClick = false;
+        return;
+    }
     const queueItem = event.target.closest('.queue-item');
     if (!queueItem || !queueList.contains(queueItem)) {
         return;
@@ -1841,25 +1581,167 @@ function handleQueueItemCardClick(event) {
     if (event.target.closest('button, a, input, select, textarea, label, [role="button"]')) {
         return;
     }
-    const status = queueItem.dataset.status;
-    const mediaId = Number(queueItem.dataset.mediaId);
-    const taskId = Number(queueItem.dataset.taskId);
-    if (canEditQueue && status !== 'playing') {
-        selectedQueueItemId = String(selectedQueueItemId) === queueItem.dataset.id ? null : queueItem.dataset.id;
-        updateQueueDisplay(currentQueueState);
+    const item = currentQueueState.find((candidate) => String(candidate.id) === queueItem.dataset.id);
+    if (!item) {
         return;
     }
-    if (!isAdminUser) {
+    const subtitle = item.requested_by_name || item.artist || '';
+    openQueueItemSheet(item.title, subtitle, getQueueItemActions(item, getQueueLayout(currentQueueState)));
+}
+
+// Long-press a row to drag it; a quick swipe still scrolls the page.
+const QUEUE_DRAG_HOLD_MS = 350;
+const QUEUE_DRAG_SLOP_PX = 8;
+
+function cancelQueueDragPending() {
+    if (queueDragPending) {
+        clearTimeout(queueDragPending.timer);
+        queueDragPending = null;
+    }
+}
+
+function handleQueueDragPointerDown(event) {
+    if (!canEditQueue || queueDragState || (event.pointerType === 'mouse' && event.button !== 0)) {
         return;
     }
-    if (['ready', 'completed'].includes(status) && Number.isFinite(mediaId) && mediaId > 0) {
-        openQueueMediaItem(mediaId);
+    const row = event.target.closest('.queue-stage-item[data-draggable="true"]');
+    if (!row || event.target.closest('button, a')) {
         return;
     }
-    if (!['downloading', 'processing'].includes(status) || !Number.isFinite(taskId) || taskId <= 0) {
+    cancelQueueDragPending();
+    const pending = { row, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY };
+    pending.timer = setTimeout(() => {
+        if (queueDragPending === pending) {
+            queueDragPending = null;
+            startQueueDrag(pending);
+        }
+    }, QUEUE_DRAG_HOLD_MS);
+    queueDragPending = pending;
+}
+
+function startQueueDrag(pending) {
+    const { row, startY } = pending;
+    if (!row.isConnected) {
         return;
     }
-    openQueueTaskInMedia(taskId);
+    const rect = row.getBoundingClientRect();
+    queueDragState = {
+        row,
+        pointerId: pending.pointerId,
+        grabOffset: startY - rect.top,
+        originalNextId: nextDraggableRow(row)?.dataset.id ?? null,
+        lastY: startY,
+    };
+    try {
+        row.setPointerCapture?.(pending.pointerId);
+    } catch (_) {
+        // Pointer may already be gone.
+    }
+    row.classList.add('is-dragging');
+    navigator.vibrate?.(15);
+    queueSuppressNextClick = true;
+}
+
+function draggableRows() {
+    return Array.from(queueList?.querySelectorAll('.queue-stage-item[data-draggable="true"]') || []);
+}
+
+function nextDraggableRow(row) {
+    const rows = draggableRows();
+    return rows[rows.indexOf(row) + 1] || null;
+}
+
+function previousDraggableRow(row) {
+    const rows = draggableRows();
+    return rows[rows.indexOf(row) - 1] || null;
+}
+
+function positionDraggedRow(clientY) {
+    const { row, grabOffset } = queueDragState;
+    row.style.transform = '';
+    let previous = previousDraggableRow(row);
+    while (previous) {
+        const rect = previous.getBoundingClientRect();
+        if (clientY - grabOffset >= rect.top + rect.height / 2) break;
+        previous.before(row);
+        previous = previousDraggableRow(row);
+    }
+    let next = nextDraggableRow(row);
+    while (next) {
+        const rect = next.getBoundingClientRect();
+        const rowHeight = row.getBoundingClientRect().height;
+        if (clientY - grabOffset + rowHeight <= rect.top + rect.height / 2) break;
+        next.after(row);
+        next = nextDraggableRow(row);
+    }
+    const naturalTop = row.getBoundingClientRect().top;
+    row.style.transform = `translateY(${clientY - grabOffset - naturalTop}px)`;
+}
+
+function handleQueueDragPointerMove(event) {
+    if (queueDragPending && event.pointerId === queueDragPending.pointerId) {
+        const moved = Math.hypot(event.clientX - queueDragPending.startX, event.clientY - queueDragPending.startY);
+        if (moved > QUEUE_DRAG_SLOP_PX) {
+            cancelQueueDragPending();
+        }
+        return;
+    }
+    if (!queueDragState || event.pointerId !== queueDragState.pointerId) {
+        return;
+    }
+    event.preventDefault();
+    queueDragState.lastY = event.clientY;
+    positionDraggedRow(event.clientY);
+    const edge = 72;
+    if (event.clientY < edge) {
+        window.scrollBy(0, -12);
+    } else if (event.clientY > window.innerHeight - edge) {
+        window.scrollBy(0, 12);
+    }
+}
+
+async function finishQueueDrag(event) {
+    if (queueDragPending && event.pointerId === queueDragPending.pointerId) {
+        cancelQueueDragPending();
+        return;
+    }
+    if (!queueDragState || event.pointerId !== queueDragState.pointerId) {
+        return;
+    }
+    const { row, originalNextId } = queueDragState;
+    row.classList.remove('is-dragging');
+    row.style.transform = '';
+    const next = nextDraggableRow(row);
+    const previous = previousDraggableRow(row);
+    const changed = (next?.dataset.id ?? null) !== originalNextId;
+    queueDragState = null;
+    // Clear the click guard after this event loop turn in case no click follows (touch cancel).
+    setTimeout(() => { queueSuppressNextClick = false; }, 400);
+
+    if (changed && event.type !== 'pointercancel') {
+        const others = currentQueueState.filter((item) => item.status !== 'playing' && String(item.id) !== row.dataset.id);
+        const indexOf = (id) => others.findIndex((item) => String(item.id) === String(id));
+        const target = next ? indexOf(next.dataset.id) : indexOf(previous?.dataset.id) + 1;
+        if (target >= 0) {
+            await moveSongTo(row.dataset.id, target);
+        }
+    }
+    queueRenderPendingAfterDrag = false;
+    updateQueueDisplay(currentQueueState);
+}
+
+if (queueList) {
+    queueList.addEventListener('pointerdown', handleQueueDragPointerDown);
+    queueList.addEventListener('contextmenu', (event) => {
+        if (queueDragPending || queueDragState) event.preventDefault();
+    });
+    window.addEventListener('pointermove', handleQueueDragPointerMove, { passive: false });
+    window.addEventListener('pointerup', finishQueueDrag);
+    window.addEventListener('pointercancel', finishQueueDrag);
+    // Stop the page from scrolling while a row is being dragged on touch screens.
+    window.addEventListener('touchmove', (event) => {
+        if (queueDragState) event.preventDefault();
+    }, { passive: false });
 }
 
 function getMySingerName() {
@@ -2228,7 +2110,6 @@ async function playQueueItemNow(itemId, button) {
             alert(payload?.detail || t('queue.play_now_failed'));
             return;
         }
-        selectedQueueItemId = null;
         await refreshQueue(true);
     } catch (error) {
         console.error('Error playing queue item:', error);
@@ -2238,19 +2119,37 @@ async function playQueueItemNow(itemId, button) {
     }
 }
 
-async function moveSong(songId, direction) {
+function moveSongStep(songId, step) {
+    const layout = getQueueLayout(currentQueueState);
+    const index = layout.upcomingIndexById.get(String(songId));
+    const neighbor = index === undefined ? null : layout.upcoming[index + step];
+    if (!neighbor) {
+        return;
+    }
+    const others = layout.movable.filter((item) => String(item.id) !== String(songId));
+    const neighborIndex = others.findIndex((item) => item.id === neighbor.id);
+    return moveSongTo(songId, step < 0 ? neighborIndex : neighborIndex + 1);
+}
+
+function moveSongTo(songId, index) {
+    return moveSong(songId, 'to', index);
+}
+
+async function moveSong(songId, direction, index = null) {
     try {
         const response = await fetch(window.KaraokeURLs.appUrl(`/api/queue/${songId}/move`), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
             },
-            body: JSON.stringify({ direction }),
+            body: JSON.stringify(index === null ? { direction } : { direction, index }),
         });
 
         if (response.ok) {
             const item = await response.json();
             upsertQueueItemState(item);
+            // A move can renumber the whole queue; reload so later moves use server order.
+            refreshQueue(true);
             return;
         }
 
@@ -3246,7 +3145,6 @@ function canSendStageControl() {
 
 // Initialize WebSocket connection
 let queueWebSocket = null;
-initializeQueueAsSettings();
 if (window.location.pathname === appUrl('/queue') || window.location.pathname === appUrl('/')) {
     queueWebSocket = new QueueWebSocket();
     window.queueWebSocket = queueWebSocket;
@@ -3859,31 +3757,45 @@ function renderPlayHistory(entries) {
         return;
     }
     const clearButton = isAdminUser
-        ? `<button type="button" id="queue-history-clear" class="rounded-full px-2 py-0.5 text-[11px] font-bold normal-case tracking-normal text-secondary transition-colors hover:bg-secondary/10">${escapeHtml(t('queue.clear_history'))}</button>`
+        ? `<button type="button" id="queue-history-clear" class="self-end rounded-full px-2 py-0.5 text-[11px] font-bold text-secondary transition-colors hover:bg-secondary/10">${escapeHtml(t('queue.clear_history'))}</button>`
         : '';
-    queueHistoryList.innerHTML = `<div class="flex items-center justify-between gap-2"><p class="queue-section-label">${escapeHtml(t('queue.recently_played'))}</p>${clearButton}</div>` + entries.map((entry) => {
+    const rows = entries.map((entry) => {
         const thumbnail = escapeHtml(appUrl(entry.thumbnail || '/static/karaoke-icon.png'));
         const details = [
             entry.requested_by_name,
             formatHistoryTime(entry.played_at),
             entry.outcome === 'skipped' ? t('queue.history_skipped') : null,
         ].filter(Boolean).map((part) => escapeHtml(part)).join(' • ');
-        const singAgain = entry.media_id
-            ? `<button type="button" class="queue-history-sing-again inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-primary transition-colors hover:bg-primary/15 disabled:opacity-60" data-history-id="${entry.id}"><span class="material-symbols-outlined text-[16px]">replay</span>${escapeHtml(t('queue.sing_again'))}</button>`
-            : '';
-        return `<article class="flex items-center gap-3 rounded-xl bg-surface-container px-3 py-2 opacity-70">
+        return `<article class="queue-history-entry flex items-center gap-3 rounded-xl bg-surface-container px-3 py-2 opacity-70 ${entry.media_id ? 'cursor-pointer' : ''}" data-history-id="${entry.id}">
             <img src="${thumbnail}" alt="" class="h-10 w-10 shrink-0 rounded-lg object-cover" loading="lazy" decoding="async" />
             <div class="min-w-0 flex-1">
                 <p class="truncate text-sm font-bold text-on-surface">${escapeHtml(entry.title)}</p>
                 <p class="truncate text-[11px] text-on-surface-variant">${[entry.artist ? escapeHtml(entry.artist) : null, details || null].filter(Boolean).join(' • ')}</p>
             </div>
-            ${singAgain}
         </article>`;
     }).join('');
+    queueHistoryList.innerHTML = `<details id="queue-history-details" class="queue-history" ${queueHistoryExpanded ? 'open' : ''}>
+        <summary class="flex min-h-10 items-center justify-between gap-2 rounded-xl px-1">
+            <span class="queue-section-label">${escapeHtml(t('queue.played_count', { count: entries.length }))}</span>
+            <span class="material-symbols-outlined queue-history-chevron text-on-surface-variant transition-transform">expand_more</span>
+        </summary>
+        <div class="mt-2 flex flex-col gap-2">${rows}${clearButton}</div>
+    </details>`;
+    const details = document.getElementById('queue-history-details');
+    details?.addEventListener('toggle', () => {
+        queueHistoryExpanded = details.open;
+    });
     document.getElementById('queue-history-clear')?.addEventListener('click', clearPlayHistory);
-    queueHistoryList.querySelectorAll('.queue-history-sing-again').forEach((button) => {
-        const entry = entries.find((candidate) => String(candidate.id) === button.dataset.historyId);
-        button.addEventListener('click', () => singHistoryEntryAgain(entry, button));
+    queueHistoryList.querySelectorAll('.queue-history-entry').forEach((row) => {
+        const entry = entries.find((candidate) => String(candidate.id) === row.dataset.historyId);
+        if (!entry?.media_id) {
+            return;
+        }
+        row.addEventListener('click', () => {
+            openQueueItemSheet(entry.title, entry.requested_by_name || entry.artist || '', [
+                { icon: 'replay', label: t('queue.sing_again'), primary: true, run: (button) => singHistoryEntryAgain(entry, button) },
+            ]);
+        });
     });
 }
 

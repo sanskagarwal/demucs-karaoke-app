@@ -464,7 +464,7 @@ async def move_item(
 ):
     """Move an active queue item up or down within the queue order."""
     try:
-        response = queue_service.move_queue_item(db, item_id, payload.direction)
+        response = queue_service.move_queue_item(db, item_id, payload.direction, index=payload.index)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

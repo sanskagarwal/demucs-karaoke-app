@@ -1019,5 +1019,9 @@
   "queue.waiting_ahead": "En espera · {count} antes",
   "queue.getting_ready": "Preparando",
   "stage.seek_back_five": "Back 5 seconds",
-  "stage.seek_back_short": "−5s"
+  "stage.seek_back_short": "−5s",
+  "queue.move_to_end": "Mover al final",
+  "queue.next_chip": "Siguiente",
+  "queue.played_count": "Reproducidas ({count})",
+  "queue.tap_hold_hint": "Toca una canción para ver opciones · mantén y arrastra para reordenar"
 }

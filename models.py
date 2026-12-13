@@ -317,7 +317,9 @@ class QueueItemCreate(BaseModel):
 class QueueItemMoveRequest(BaseModel):
     """Request to move a queue item within the active ordering."""
 
-    direction: Literal["up", "down", "top"]
+    direction: Literal["up", "down", "top", "bottom", "to"]
+    # For "to": the item's new index among the songs that aren't playing (drag and drop).
+    index: Optional[int] = Field(default=None, ge=0)
 
 
 class QueueItemLyricsHiddenRequest(BaseModel):

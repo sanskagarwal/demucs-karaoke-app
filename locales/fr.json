@@ -1019,5 +1019,9 @@
   "queue.waiting_ahead": "En attente · {count} avant",
   "queue.getting_ready": "Préparation",
   "stage.seek_back_five": "Back 5 seconds",
-  "stage.seek_back_short": "−5s"
+  "stage.seek_back_short": "−5s",
+  "queue.move_to_end": "Placer à la fin",
+  "queue.next_chip": "Suivant",
+  "queue.played_count": "Jouées ({count})",
+  "queue.tap_hold_hint": "Touchez un titre pour les options · maintenez et glissez pour réordonner"
 }

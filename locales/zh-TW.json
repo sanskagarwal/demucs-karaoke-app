@@ -1019,5 +1019,9 @@
   "queue.waiting_ahead": "等待中 · 前面 {count} 首",
   "queue.getting_ready": "準備中",
   "stage.seek_back_five": "Back 5 seconds",
-  "stage.seek_back_short": "−5s"
+  "stage.seek_back_short": "−5s",
+  "queue.move_to_end": "移到最後",
+  "queue.next_chip": "下一首",
+  "queue.played_count": "已播放（{count}）",
+  "queue.tap_hold_hint": "點按歌曲查看選項 · 長按拖曳可排序"
 }

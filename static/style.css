@@ -137,6 +137,44 @@ body {
     color: #00f2ff;
 }
 
+.queue-status-next { background: rgba(0, 242, 255, 0.12); color: #00f2ff; }
+
+.queue-sheet-action {
+    display: flex;
+    min-height: 3.5rem;
+    width: 100%;
+    align-items: center;
+    gap: 0.75rem;
+    border-radius: 0.75rem;
+    background: rgba(231, 226, 254, 0.06);
+    padding: 0 1rem;
+    font-weight: 700;
+    color: #e7e2fe;
+    text-align: left;
+    transition: background 120ms ease, transform 120ms ease;
+}
+.queue-sheet-action:active { transform: scale(0.98); }
+.queue-sheet-action:disabled { opacity: 0.5; }
+.queue-sheet-action-primary { background: #00f2ff; color: #004343; }
+.queue-sheet-action-danger { color: #ff6e84; }
+
+.queue-stage-item[data-draggable="true"] {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+}
+.queue-stage-item.is-dragging {
+    position: relative;
+    z-index: 5;
+    border-color: rgba(0, 242, 255, 0.5);
+    background: rgba(31, 28, 54, 0.95);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+    transition: none;
+}
+.queue-history summary { list-style: none; cursor: pointer; }
+.queue-history summary::-webkit-details-marker { display: none; }
+.queue-history[open] .queue-history-chevron { transform: rotate(180deg); }
+
 .queue-status-ready { background: rgba(60, 227, 106, 0.1); color: #3ce36a; }
 .queue-status-failed { background: rgba(255, 110, 132, 0.1); color: #ff6e84; }
 .queue-status-waiting { background: rgba(231, 226, 254, 0.06); color: #c9c5d0; }
