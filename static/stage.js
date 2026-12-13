@@ -2044,8 +2044,35 @@ function syncFullscreenState() {
 }
 
 let stageQueueActionPending = false;
+let stageQueueSnapshot = [];
+const UPNEXT_TOAST_LEAD_SECONDS = 10;
+const upNextToast = document.getElementById("stage-upnext-toast");
+const upNextToastTitle = document.getElementById("stage-upnext-toast-title");
+const upNextToastSinger = document.getElementById("stage-upnext-toast-singer");
+
+function updateUpNextToast(mediaElement) {
+    if (!upNextToast) return;
+    const duration = Number(mediaElement?.duration);
+    const remaining = duration - Number(mediaElement?.currentTime || 0);
+    const upcoming = stageQueueSnapshot.filter((item) => item.status !== "playing" && item.status !== "failed");
+    const next = upcoming.find((item) => item.status === "ready") || upcoming[0];
+    const visible = Boolean(
+        hasCurrentQueueItem
+        && next
+        && Number.isFinite(duration)
+        && duration > UPNEXT_TOAST_LEAD_SECONDS * 2
+        && remaining > 0
+        && remaining <= UPNEXT_TOAST_LEAD_SECONDS
+    );
+    if (visible) {
+        upNextToastTitle.textContent = next.title || "";
+        upNextToastSinger.textContent = next.requested_by_name || "";
+    }
+    upNextToast.classList.toggle("is-visible", visible);
+}
 
 function renderQueuePreview(queue) {
+    stageQueueSnapshot = Array.isArray(queue) ? queue : [];
     if (!queuePreview || !upNextCount) return;
 
     const upcoming = queue.filter((item) => item.status !== "playing");
@@ -2498,6 +2525,7 @@ function bindPrimaryMediaEvents(mediaElement) {
         updatePlaybarUi(mediaElement.currentTime || 0);
         sendPlaybackTimeUpdate(false);
         updateLyricsForTime(mediaElement.currentTime || 0);
+        updateUpNextToast(mediaElement);
     });
     mediaElement.addEventListener("seeking", () => {
         if (mediaElement !== getPrimaryPlayer()) {
