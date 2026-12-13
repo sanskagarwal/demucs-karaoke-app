@@ -894,5 +894,6 @@
   "queue.recently_played_empty": "Les chansons apparaissent ici après leur lecture.",
   "queue.sing_again": "Rechanter",
   "queue.sing_again_added": "Remise dans la file",
-  "queue.history_skipped": "Passée"
+  "queue.history_skipped": "Passée",
+  "stage.play_now": "Lire maintenant"
 }

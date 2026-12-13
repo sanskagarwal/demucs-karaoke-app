@@ -894,5 +894,6 @@
   "queue.recently_played_empty": "歌曲播放後會顯示在這裡。",
   "queue.sing_again": "再唱一次",
   "queue.sing_again_added": "已重新加入佇列",
-  "queue.history_skipped": "已跳過"
+  "queue.history_skipped": "已跳過",
+  "stage.play_now": "立即播放"
 }

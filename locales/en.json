@@ -894,5 +894,6 @@
   "queue.recently_played_empty": "Songs appear here after they play.",
   "queue.sing_again": "Sing again",
   "queue.sing_again_added": "Added back to the queue",
-  "queue.history_skipped": "Skipped"
+  "queue.history_skipped": "Skipped",
+  "stage.play_now": "Play now"
 }

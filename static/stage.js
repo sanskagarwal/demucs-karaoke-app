@@ -2043,10 +2043,12 @@ function syncFullscreenState() {
     }
 }
 
+let stageQueueActionPending = false;
+
 function renderQueuePreview(queue) {
     if (!queuePreview || !upNextCount) return;
 
-    const upcoming = queue.filter((item) => item.status !== "playing").slice(0, 5);
+    const upcoming = queue.filter((item) => item.status !== "playing");
     upNextCount.textContent = upcoming.length ? t("stage.queue_count", { count: upcoming.length }) : "";
 
     if (upcoming.length === 0) {
@@ -2054,14 +2056,76 @@ function renderQueuePreview(queue) {
         return;
     }
 
+    const actionButton = (action, item, icon, label, disabled = false, extraClass = "") => `
+        <button type="button" class="stage-queue-action ${extraClass}" data-queue-action="${action}" data-item-id="${item.id}" title="${escapeHtml(label)}" aria-label="${escapeHtml(label)}"${disabled ? " disabled" : ""}>
+            <span class="material-symbols-outlined text-[18px]">${icon}</span>
+        </button>`;
+
     queuePreview.innerHTML = upcoming
-        .map((item) => `
-            <div class="min-w-0 grow rounded-full bg-surface-container-high px-3 py-2 sm:grow-0">
-                <p class="truncate text-sm font-medium text-on-surface">${escapeHtml(item.title)}</p>
-            </div>
-        `)
+        .map((item, index) => {
+            const thumbnail = escapeHtml(window.KaraokeURLs.appUrl(item.thumbnail || "/static/karaoke-icon.png"));
+            const status = item.status === "ready"
+                ? t("common.ready")
+                : item.status === "failed"
+                ? t("common.failed")
+                : (item.status === "downloading" || item.status === "processing")
+                ? (item.processing_progress != null ? `${t("queue.processing_ai")} ${item.processing_progress}%` : t("queue.processing_ai"))
+                : t("queue.in_queue");
+            const subtitle = [item.requested_by_name, status].filter(Boolean).map((part) => escapeHtml(part)).join(" • ");
+            return `
+            <div class="stage-queue-row bg-surface-container-high">
+                <img src="${thumbnail}" alt="" loading="lazy" decoding="async" />
+                <div class="min-w-0 flex-1">
+                    <p class="truncate text-sm font-medium text-on-surface">${escapeHtml(item.title)}</p>
+                    <p class="truncate text-[11px] text-on-surface-variant">${subtitle}</p>
+                </div>
+                ${actionButton("play", item, "play_arrow", t("stage.play_now"), item.status !== "ready", "text-primary")}
+                ${actionButton("up", item, "keyboard_arrow_up", t("queue.move_up"), index === 0)}
+                ${actionButton("down", item, "keyboard_arrow_down", t("queue.move_down"), index === upcoming.length - 1)}
+                ${actionButton("remove", item, "close", t("queue.remove"), false, "hover:text-error")}
+            </div>`;
+        })
         .join("");
 }
+
+async function refreshQueuePreview() {
+    const queueResponse = await fetch(window.KaraokeURLs.appUrl("/api/queue/"));
+    if (queueResponse.ok) {
+        renderQueuePreview(await queueResponse.json());
+    }
+}
+
+async function runStageQueueAction(action, itemId) {
+    const requests = {
+        play: [`/api/queue/skip-to/${itemId}`, { method: "POST" }],
+        up: [`/api/queue/${itemId}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ direction: "up" }) }],
+        down: [`/api/queue/${itemId}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ direction: "down" }) }],
+        remove: [`/api/queue/${itemId}`, { method: "DELETE" }],
+    };
+    const request = requests[action];
+    if (!request || stageQueueActionPending) return;
+    stageQueueActionPending = true;
+    try {
+        const response = await fetch(window.KaraokeURLs.appUrl(request[0]), request[1]);
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            console.warn("Stage queue action failed:", action, error.detail || response.status);
+        }
+        if (action === "play") {
+            await refreshStageState();
+        } else {
+            await refreshQueuePreview();
+        }
+    } finally {
+        stageQueueActionPending = false;
+    }
+}
+
+queuePreview?.addEventListener("click", (event) => {
+    const button = event.target.closest("[data-queue-action]");
+    if (!button || button.disabled) return;
+    runStageQueueAction(button.dataset.queueAction, button.dataset.itemId);
+});
 
 async function completeCurrentSong() {
     const response = await fetch(window.KaraokeURLs.appUrl('/api/queue/complete-current'), { method: "POST" });

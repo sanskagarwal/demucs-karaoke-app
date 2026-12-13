@@ -10,7 +10,7 @@
 
 {% block content %}
 <div id="stage-page" class="min-h-screen bg-surface pt-20">
-    <main class="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-[1800px] flex-col gap-4 px-3 pb-3 sm:px-4 sm:pb-4 lg:h-[calc(100dvh-5rem)] lg:min-h-0 lg:overflow-hidden lg:gap-3">
+    <main class="mx-auto flex min-h-[calc(100vh-5rem)] w-full max-w-[1800px] flex-col gap-4 px-3 pb-3 sm:px-4 sm:pb-4 lg:h-[calc(100dvh-5rem)] lg:min-h-0 lg:flex-row lg:overflow-hidden lg:gap-3">
         {% set current_media_path = current.media_path if current else stage_lobby_media_url %}
         {% set lower_media_path = (current_media_path or '')|lower %}
         {% set current_is_audio = current and (lower_media_path.endswith('.mp3') or lower_media_path.endswith('.wav') or lower_media_path.endswith('.m4a') or lower_media_path.endswith('.flac') or lower_media_path.endswith('.aac') or lower_media_path.endswith('.ogg') or lower_media_path.endswith('.opus')) %}
@@ -567,16 +567,16 @@
             </aside>
         </section>
 
-        <aside class="stage-chrome stage-chrome--upnext flex-none rounded-xl bg-surface-container-low px-4 py-3 sm:px-5">
-            <div class="flex items-center justify-between gap-3">
+        <aside class="stage-chrome stage-chrome--upnext stage-queue-panel flex-none rounded-xl bg-surface-container-low px-4 py-3 sm:px-5">
+            <div class="stage-queue-panel__header flex items-center justify-between gap-3">
                 <h3 class="text-sm font-semibold uppercase tracking-[0.15em] text-on-surface-variant">{{ t('stage.up_next') }}</h3>
                 <span id="up-next-count" class="text-xs text-on-surface-variant"></span>
             </div>
-            <div id="queue-preview" class="mt-2 flex flex-wrap gap-2.5">
+            <div id="queue-preview" class="stage-queue-list mt-2 flex flex-col gap-2">
                 {% set upcoming = queue | rejectattr('status', 'equalto', 'playing') | list %}
                 {% if upcoming %}
-                    {% for item in upcoming[:5] %}
-                    <div class="min-w-0 grow rounded-full bg-surface-container-high px-3 py-2 sm:grow-0">
+                    {% for item in upcoming %}
+                    <div class="stage-queue-row bg-surface-container-high">
                         <p class="truncate text-sm font-medium text-on-surface">{{ item.title }}</p>
                     </div>
                     {% endfor %}

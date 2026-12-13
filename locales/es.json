@@ -894,5 +894,6 @@
   "queue.recently_played_empty": "Las canciones aparecen aquí después de sonar.",
   "queue.sing_again": "Cantar otra vez",
   "queue.sing_again_added": "Añadida de nuevo a la cola",
-  "queue.history_skipped": "Saltada"
+  "queue.history_skipped": "Saltada",
+  "stage.play_now": "Reproducir ahora"
 }
