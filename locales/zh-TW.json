@@ -889,5 +889,10 @@
   "upload.title": "上傳媒體 - 卡拉 OK",
   "upload.unexpected_error": "發生意外錯誤",
   "upload.upload_failed": "上傳失敗",
-  "upload.uploading": "上傳中..."
+  "upload.uploading": "上傳中...",
+  "queue.recently_played": "最近播放",
+  "queue.recently_played_empty": "歌曲播放後會顯示在這裡。",
+  "queue.sing_again": "再唱一次",
+  "queue.sing_again_added": "已重新加入佇列",
+  "queue.history_skipped": "已跳過"
 }

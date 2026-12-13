@@ -889,5 +889,10 @@
   "upload.title": "Subir Medios - Karaoke",
   "upload.unexpected_error": "Un error inesperado ocurrió",
   "upload.upload_failed": "Carga fallada",
-  "upload.uploading": "Subiendo..."
+  "upload.uploading": "Subiendo...",
+  "queue.recently_played": "Reproducidas recientemente",
+  "queue.recently_played_empty": "Las canciones aparecen aquí después de sonar.",
+  "queue.sing_again": "Cantar otra vez",
+  "queue.sing_again_added": "Añadida de nuevo a la cola",
+  "queue.history_skipped": "Saltada"
 }

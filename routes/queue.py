@@ -8,7 +8,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request, WebSocket, WebSo
 from sqlalchemy.orm import Session
 from config import settings
 from database import get_db
-from models import QueueItem, QueueItemCreate, QueueItemMoveRequest, QueueItemResponse, QueueStatus
+from models import (
+    PlayHistoryResponse,
+    QueueItem,
+    QueueItemCreate,
+    QueueItemMoveRequest,
+    QueueItemResponse,
+    QueueStatus,
+)
 from routes.auth import auth_service, get_admin_user, require_admin_user, require_queue_editor
 from services.lyrics_service import LyricsService
 from services.lyrics_preset_service import (
@@ -221,6 +228,12 @@ def get_queue_presence():
     return {"users": manager.get_queue_presence_snapshot()}
 
 
+@router.get("/history", response_model=List[PlayHistoryResponse])
+def get_play_history(db: Session = Depends(get_db)):
+    """Get recently played songs, newest first."""
+    return queue_service.get_play_history(db)
+
+
 @router.get("/current", response_model=QueueItemResponse | None)
 def get_current(db: Session = Depends(get_db)):
     """Get currently playing item."""
@@ -322,7 +335,10 @@ async def skip_to_item(
     previous_id = current.id if current else None
 
     if previous_id is not None and previous_id != item_id:
-        db.query(QueueItem).filter(QueueItem.id == previous_id).delete()
+        previous_item = db.query(QueueItem).filter(QueueItem.id == previous_id).first()
+        if previous_item is not None:
+            queue_service.record_play(db, previous_item, "skipped")
+            db.delete(previous_item)
 
     db.query(QueueItem).filter(
         QueueItem.id != item_id, QueueItem.status == QueueStatus.PLAYING

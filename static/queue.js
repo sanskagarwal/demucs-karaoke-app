@@ -3455,3 +3455,113 @@ searchInput.addEventListener('input', (e) => {
         searchResults.innerHTML = '';
     }
 });
+
+const queueHistoryPanel = document.getElementById('queue-history-panel');
+const queueHistoryList = document.getElementById('queue-history-list');
+let queueHistoryRefreshTimer = null;
+
+function formatHistoryTime(value) {
+    const playedAt = new Date(`${value}${String(value).endsWith('Z') ? '' : 'Z'}`);
+    if (Number.isNaN(playedAt.getTime())) {
+        return '';
+    }
+    return playedAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function renderPlayHistory(entries) {
+    if (!queueHistoryList) {
+        return;
+    }
+    if (!entries.length) {
+        queueHistoryList.innerHTML = `<p class="text-sm text-on-surface-variant">${escapeHtml(t('queue.recently_played_empty'))}</p>`;
+        return;
+    }
+    queueHistoryList.innerHTML = entries.map((entry) => {
+        const thumbnail = escapeHtml(appUrl(entry.thumbnail || '/static/karaoke-icon.png'));
+        const details = [
+            entry.requested_by_name,
+            formatHistoryTime(entry.played_at),
+            entry.outcome === 'skipped' ? t('queue.history_skipped') : null,
+        ].filter(Boolean).map((part) => escapeHtml(part)).join(' • ');
+        const singAgain = entry.media_id
+            ? `<button type="button" class="queue-history-sing-again inline-flex shrink-0 items-center gap-1 rounded-full bg-primary/10 px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-primary transition-colors hover:bg-primary/15 disabled:opacity-60" data-history-id="${entry.id}"><span class="material-symbols-outlined text-[16px]">replay</span>${escapeHtml(t('queue.sing_again'))}</button>`
+            : '';
+        return `<article class="flex items-center gap-3 rounded-xl bg-surface-container px-3 py-2">
+            <img src="${thumbnail}" alt="" class="h-10 w-10 shrink-0 rounded-lg object-cover" loading="lazy" decoding="async" />
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-sm font-bold text-on-surface">${escapeHtml(entry.title)}</p>
+                <p class="truncate text-[11px] text-on-surface-variant">${[entry.artist ? escapeHtml(entry.artist) : null, details || null].filter(Boolean).join(' • ')}</p>
+            </div>
+            ${singAgain}
+        </article>`;
+    }).join('');
+    queueHistoryList.querySelectorAll('.queue-history-sing-again').forEach((button) => {
+        const entry = entries.find((candidate) => String(candidate.id) === button.dataset.historyId);
+        button.addEventListener('click', () => singHistoryEntryAgain(entry, button));
+    });
+}
+
+async function refreshPlayHistory() {
+    if (!queueHistoryList) {
+        return;
+    }
+    try {
+        const response = await fetch(`${API_BASE}/api/queue/history`);
+        if (!response.ok) {
+            return;
+        }
+        renderPlayHistory(await response.json());
+    } catch (error) {
+        logger.warn('Play history refresh failed:', error);
+    }
+}
+
+function schedulePlayHistoryRefresh() {
+    if (queueHistoryRefreshTimer) {
+        clearTimeout(queueHistoryRefreshTimer);
+    }
+    queueHistoryRefreshTimer = setTimeout(refreshPlayHistory, 500);
+}
+
+async function singHistoryEntryAgain(entry, button) {
+    if (!entry?.media_id) {
+        return;
+    }
+    button.disabled = true;
+    try {
+        const response = await fetch(`${API_BASE}/api/queue/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                media_item_id: entry.media_id,
+                title: entry.title,
+                artist: entry.artist,
+                is_karaoke: entry.is_karaoke,
+            }),
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            throw new Error(error.detail || t('media.queue_failed'));
+        }
+        const item = await response.json();
+        try {
+            await fetch(`${API_BASE}/api/queue/${item.id}/process`, { method: 'POST' });
+        } catch (processError) {
+            logger.warn('Processing trigger failed (will be retried):', processError);
+        }
+        showQueueToast(t('queue.sing_again_added'));
+        refreshQueue(true);
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        button.disabled = false;
+    }
+}
+
+queueHistoryPanel?.addEventListener('toggle', () => {
+    if (queueHistoryPanel.open) {
+        refreshPlayHistory();
+    }
+});
+window.addEventListener('current_item_changed', schedulePlayHistoryRefresh);
+refreshPlayHistory();

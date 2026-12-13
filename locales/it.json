@@ -889,5 +889,10 @@
   "upload.title": "Carica file multimediale - Karaoke",
   "upload.unexpected_error": "Si è verificato un errore imprevisto",
   "upload.upload_failed": "Caricamento non riuscito",
-  "upload.uploading": "Caricamento in corso..."
+  "upload.uploading": "Caricamento in corso...",
+  "queue.recently_played": "Riprodotti di recente",
+  "queue.recently_played_empty": "I brani appaiono qui dopo la riproduzione.",
+  "queue.sing_again": "Canta di nuovo",
+  "queue.sing_again_added": "Rimesso in coda",
+  "queue.history_skipped": "Saltato"
 }

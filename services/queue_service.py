@@ -7,7 +7,16 @@ from pathlib import Path
 from typing import List, Optional
 from sqlalchemy.orm import Session, joinedload, object_session
 from sqlalchemy import func
-from models import MediaItem, ProcessingTask, QueueItem, QueueItemCreate, QueueItemResponse, QueueStatus
+from models import (
+    MediaItem,
+    PlayHistory,
+    PlayHistoryResponse,
+    ProcessingTask,
+    QueueItem,
+    QueueItemCreate,
+    QueueItemResponse,
+    QueueStatus,
+)
 from services.known_artists import known_artists
 from config import settings
 from services.media_naming import build_media_stem
@@ -269,6 +278,7 @@ class QueueService:
             next_ready.status = QueueStatus.PLAYING
 
         if current:
+            self.record_play(db, current, "skipped")
             db.delete(current)
 
         if current or next_ready:
@@ -280,6 +290,48 @@ class QueueService:
         db.refresh(next_ready)
 
         return self._to_response(next_ready)
+
+    def record_play(self, db: Session, item: QueueItem, outcome: str) -> None:
+        """Remember a song leaving the stage; the caller commits."""
+        media = item.media
+        db.add(
+            PlayHistory(
+                media_id=item.media_id,
+                title=(media.title if media else None) or "Unknown",
+                artist=media.artist if media else None,
+                requester_name=item.requester_name,
+                requested_karaoke=bool(item.requested_karaoke),
+                outcome=outcome,
+            )
+        )
+
+    def get_play_history(self, db: Session, limit: int = 30) -> List[PlayHistoryResponse]:
+        """Return recently played songs, newest first."""
+        rows = (
+            db.query(PlayHistory)
+            .options(joinedload(PlayHistory.media))
+            .order_by(PlayHistory.played_at.desc(), PlayHistory.id.desc())
+            .limit(limit)
+            .all()
+        )
+        return [
+            PlayHistoryResponse(
+                id=row.id,
+                media_id=row.media_id,
+                title=row.title,
+                artist=row.artist,
+                requested_by_name=row.requester_name,
+                is_karaoke=row.requested_karaoke,
+                outcome=row.outcome,
+                thumbnail=(
+                    self._thumbnail_for_media(row.media.media_path, row.media.youtube_id)
+                    if row.media
+                    else None
+                ),
+                played_at=row.played_at,
+            )
+            for row in rows
+        ]
 
     def move_queue_item(
         self, db: Session, item_id: int, direction: str
@@ -365,6 +417,7 @@ class QueueService:
             next_ready.status = QueueStatus.PLAYING
 
         if current:
+            self.record_play(db, current, "completed")
             db.delete(current)
 
         if current or next_ready:

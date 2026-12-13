@@ -889,5 +889,10 @@
   "upload.title": "Importer des médias - Karaoké",
   "upload.unexpected_error": "Une erreur inattendue est survenue",
   "upload.upload_failed": "L'importation a échoué",
-  "upload.uploading": "Importation..."
+  "upload.uploading": "Importation...",
+  "queue.recently_played": "Écoutés récemment",
+  "queue.recently_played_empty": "Les chansons apparaissent ici après leur lecture.",
+  "queue.sing_again": "Rechanter",
+  "queue.sing_again_added": "Remise dans la file",
+  "queue.history_skipped": "Passée"
 }

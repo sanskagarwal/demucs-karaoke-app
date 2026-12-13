@@ -123,6 +123,27 @@ class MediaItem(Base):
     processing_tasks = relationship("ProcessingTask", back_populates="media")
 
 
+class PlayHistory(Base):
+    """A song that left the stage, kept after its queue row is deleted."""
+
+    __tablename__ = "play_history"
+
+    id = Column(Integer, primary_key=True, index=True)
+    media_id = Column(
+        Integer,
+        ForeignKey("media_items.id", ondelete="SET NULL"),
+        nullable=True,
+        index=True,
+    )
+    title = Column(String, nullable=False)
+    artist = Column(String, nullable=True)
+    requester_name = Column(String, nullable=True)
+    requested_karaoke = Column(Boolean, default=False, nullable=False)
+    outcome = Column(String, nullable=False)
+    played_at = Column(DateTime, default=utc_now, nullable=False, index=True)
+    media = relationship("MediaItem")
+
+
 class RuntimeSetting(Base):
     """Persisted runtime setting stored as a key/value pair."""
 
@@ -386,6 +407,20 @@ class QueueItemResponse(BaseModel):
     processing_step_index: Optional[int] = None
     processing_step_total: Optional[int] = None
     created_at: datetime
+
+
+class PlayHistoryResponse(BaseModel):
+    """Recently played song."""
+
+    id: int
+    media_id: Optional[int] = None
+    title: str
+    artist: Optional[str] = None
+    requested_by_name: Optional[str] = None
+    is_karaoke: bool
+    outcome: Literal["completed", "skipped"]
+    thumbnail: Optional[str] = None
+    played_at: datetime
 
 
 class ProcessingTaskSnapshotResponse(BaseModel):

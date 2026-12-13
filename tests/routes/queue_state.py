@@ -447,3 +447,37 @@ def test_get_queue_presence_route_returns_users(client):
         assert payload["users"][0]["connection_count"] == 1
     finally:
         manager._queue_presence.clear()
+
+
+def test_play_history_records_completed_and_skipped_songs(client):
+    """Songs leaving the stage are listed newest first with their outcome."""
+    authenticate_admin_client(client)
+    ids = [
+        client.post(
+            "/api/queue/",
+            json={"youtube_id": f"hist-{n}", "title": f"Hist {n}", "artist": "Band", "is_karaoke": n == 1},
+        ).json()["id"]
+        for n in (1, 2, 3)
+    ]
+
+    db = TestingSessionLocal()
+    try:
+        for index, item_id in enumerate(ids):
+            row = db.query(QueueItem).filter(QueueItem.id == item_id).first()
+            row.status = QueueStatus.PLAYING if index == 0 else QueueStatus.READY
+        db.commit()
+    finally:
+        db.close()
+
+    assert client.get("/api/queue/history").json() == []
+    assert client.post("/api/queue/complete-current").status_code == 200
+    assert client.post("/api/queue/skip").status_code == 200
+
+    history = client.get("/api/queue/history").json()
+    assert [(entry["title"], entry["outcome"]) for entry in history] == [
+        ("Hist 2", "skipped"),
+        ("Hist 1", "completed"),
+    ]
+    assert history[1]["artist"] == "Band"
+    assert history[1]["is_karaoke"] is True
+    assert history[1]["media_id"] is not None
