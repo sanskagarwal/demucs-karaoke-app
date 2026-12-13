@@ -727,8 +727,16 @@ def test_upload_media_rejects_zip_with_multiple_main_media_files(client, tmp_pat
     finally:
         settings.media_path = original_media
 
+def test_media_management_page_redirects_guests_to_queue(client):
+    """Guests should not browse or edit the media library."""
+    response = client.get("/media", follow_redirects=False)
+    assert response.status_code == 302
+    assert response.headers["location"].endswith("/queue")
+
+
 def test_media_management_page_loads(client):
     """Test media management page renders."""
+    authenticate_admin_client(client)
     response = client.get("/media")
     assert response.status_code == 200
     assert b"Media" in response.content
@@ -792,6 +800,7 @@ def test_media_management_page_uses_database_rows(client):
         )
         db.commit()
 
+    authenticate_admin_client(client)
     response = client.get("/media")
     assert response.status_code == 200
     content = response.content
@@ -806,10 +815,6 @@ def test_media_management_page_uses_database_rows(client):
     assert b'data-lyrics-path="/media/cdg-song.cdg"' in content
 
     assert b'data-action="add-to-queue"' in content
-    assert b'data-action="edit"' not in content
-    assert b'data-action="delete"' not in content
-    assert b'data-action="rename"' not in content
-    assert b'id="media-edit-modal"' not in content
     assert b"Missing" in content
     assert b'data-has-multi-track="true"' in content
     assert b'data-has-lyrics="true"' in content
@@ -820,74 +825,6 @@ def test_media_management_page_uses_database_rows(client):
     assert b"CDG" in content
     assert b"lyrics" in content
     assert b"synced" in content
-
-def test_media_management_page_hides_edit_controls_for_guest(client):
-    """Guest media library should be queue-only."""
-    with TestingSessionLocal() as db:
-        db.add(
-            MediaItem(
-                title="Admin Delete Song",
-                artist="Artist",
-                media_path="/media/admin-delete-song.mp4",
-                missing=False,
-            )
-        )
-        db.commit()
-
-    response = client.get("/media")
-
-    assert response.status_code == 200
-    assert b'data-action="add-to-queue"' in response.content
-    assert b'data-action="edit"' not in response.content
-    assert b'data-action="delete"' not in response.content
-    assert b'data-action="scan-library"' not in response.content
-    assert b'data-action="upload-media"' not in response.content
-
-
-def test_media_management_page_shows_guest_task_controls_for_own_failed_task(client):
-    """Guests should see retry/delete controls for their own failed queue task."""
-    client.cookies.set("karaoke_guest_id", "guest-owner")
-    with TestingSessionLocal() as db:
-        media = MediaItem(
-            youtube_id="guest-task-media",
-            title="Guest Task Media",
-            media_path="/media/guest-task-media.mp4",
-            missing=True,
-        )
-        db.add(media)
-        db.commit()
-        db.refresh(media)
-
-        queue_item = QueueItem(
-            media_id=media.id,
-            position=1,
-            requested_karaoke=False,
-            user_id="guest-owner",
-            status=QueueStatus.FAILED.value,
-        )
-        db.add(queue_item)
-        db.commit()
-        db.refresh(queue_item)
-
-        task = ProcessingTask(
-            task_type="queue_prepare",
-            source_kind="youtube",
-            target_queue_item_id=queue_item.id,
-            target_media_item_id=media.id,
-            status=ProcessingTaskStatus.FAILED.value,
-            stage="failed",
-            last_error_summary="old error",
-        )
-        db.add(task)
-        db.commit()
-
-    response = client.get("/media")
-
-    assert response.status_code == 200
-    assert b'id="media-task-panel"' in response.content
-    assert b'data-action="retry-task"' in response.content
-    assert b'data-action="delete-task"' in response.content
-    assert b'data-action="cancel-task"' not in response.content
 
 def test_media_management_page_shows_edit_controls_for_admin(client):
     """Admin media library should include edit and delete actions."""

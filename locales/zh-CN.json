@@ -948,5 +948,9 @@
   "queue.lyrics_redo_failed": "无法重新生成",
   "queue.lyrics_hide_failed": "无法更改歌词",
   "task.lyrics_updated": "歌词已更新",
-  "task.lyrics_not_found": "未找到新歌词"
+  "task.lyrics_not_found": "未找到新歌词",
+  "common.details": "详情",
+  "queue.lyrics_on_phone": "在手机上看歌词",
+  "queue.play_next": "下一首播放",
+  "queue.play_now_failed": "无法立即播放这首歌"
 }

@@ -948,5 +948,9 @@
   "queue.lyrics_redo_failed": "無法重新產生",
   "queue.lyrics_hide_failed": "無法變更歌詞",
   "task.lyrics_updated": "歌詞已更新",
-  "task.lyrics_not_found": "未找到新歌詞"
+  "task.lyrics_not_found": "未找到新歌詞",
+  "common.details": "詳細資料",
+  "queue.lyrics_on_phone": "在手機上看歌詞",
+  "queue.play_next": "下一首播放",
+  "queue.play_now_failed": "無法立即播放這首歌"
 }

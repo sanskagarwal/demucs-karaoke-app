@@ -356,9 +356,9 @@ class QueueService:
     def move_queue_item(
         self, db: Session, item_id: int, direction: str
     ) -> QueueItemResponse:
-        """Move an active queue item up or down within the non-playing order."""
-        if direction not in {"up", "down"}:
-            raise ValueError("direction must be 'up' or 'down'")
+        """Move an active queue item up, down, or to the top of the non-playing order."""
+        if direction not in {"up", "down", "top"}:
+            raise ValueError("direction must be 'up', 'down' or 'top'")
 
         for _attempt in range(2):
             items = self._get_active_queue_items(db)
@@ -381,10 +381,10 @@ class QueueService:
             active_index_by_id = {candidate.id: index for index, candidate in enumerate(items)}
 
             try:
-                if direction == "up":
+                if direction in {"up", "top"}:
                     if movable_index == 0:
                         raise ValueError("Item is already at the top of the queue")
-                    previous_item = movable_items[movable_index - 1]
+                    previous_item = movable_items[0 if direction == "top" else movable_index - 1]
                     previous_active_index = active_index_by_id[previous_item.id]
                     before_item = items[previous_active_index - 1] if previous_active_index > 0 else None
                     if before_item is None:

@@ -3,7 +3,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from routes.auth import require_queue_editor
+from routes.auth import require_admin_user
 from services.party_prep_service import party_prep_service
 
 router = APIRouter(prefix="/api/party-prep", tags=["party-prep"])
@@ -14,13 +14,13 @@ class PartyPrepStartRequest(BaseModel):
 
 
 @router.get("/")
-def get_party_prep(_editor=Depends(require_queue_editor)):
+def get_party_prep(_admin=Depends(require_admin_user)):
     """Current prep batch and per-song status."""
     return party_prep_service.snapshot()
 
 
 @router.post("/")
-async def start_party_prep(payload: PartyPrepStartRequest, _editor=Depends(require_queue_editor)):
+async def start_party_prep(payload: PartyPrepStartRequest, _admin=Depends(require_admin_user)):
     """Start preparing songs (one per line) into the library."""
     try:
         return party_prep_service.start(payload.songs)
@@ -31,6 +31,6 @@ async def start_party_prep(payload: PartyPrepStartRequest, _editor=Depends(requi
 
 
 @router.post("/cancel")
-async def cancel_party_prep(_editor=Depends(require_queue_editor)):
+async def cancel_party_prep(_admin=Depends(require_admin_user)):
     """Stop the batch; songs already prepared stay in the library."""
     return party_prep_service.cancel()

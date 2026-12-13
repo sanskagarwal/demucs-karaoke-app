@@ -236,6 +236,14 @@ def test_move_queue_item_reorders_queue_for_admin(client):
     response = client.get("/api/queue/")
     assert [item["title"] for item in response.json()] == ["Admin First", "Admin Third", "Admin Second"]
 
+    response = client.post(f"/api/queue/{second['id']}/move", json={"direction": "top"})
+    assert response.status_code == 200
+    response = client.get("/api/queue/")
+    assert [item["title"] for item in response.json()] == ["Admin First", "Admin Second", "Admin Third"]
+
+    response = client.post(f"/api/queue/{second['id']}/move", json={"direction": "top"})
+    assert response.status_code == 400
+
 
 def test_drag_reorder_route_is_not_available(client):
     """Queue reordering is intentionally limited to the move-arrow endpoint."""
@@ -409,13 +417,15 @@ def test_party_mode_lets_any_guest_remove_and_reorder(client):
     assert removed.status_code == 200
     assert [item["id"] for item in listed] == [second["id"]]
 
-def test_party_prep_open_to_guests_only_in_party_mode(client):
-    """Party prep follows queue edit rights: admin-only unless party mode is on."""
+def test_party_prep_is_admin_only_even_in_party_mode(client):
+    """Party prep stays admin-only even when party mode lets guests edit the queue."""
+    settings.queue_party_mode = True
     client.cookies.set("karaoke_guest_id", "guest-prep")
     assert client.get("/api/party-prep/").status_code == 403
     assert client.post("/api/party-prep/", json={"songs": "Song"}).status_code == 403
+    assert "party-prep-panel" not in client.get("/queue").text
 
-    settings.queue_party_mode = True
+    authenticate_admin_client(client)
     assert client.get("/api/party-prep/").status_code == 200
 
 def test_guest_cannot_remove_owned_playing_queue_item(client):

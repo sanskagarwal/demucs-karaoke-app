@@ -163,7 +163,7 @@ def test_queue_page_loads(client):
     assert 'id="stage-remote-seek-forward-btn"' in response.text
     assert 'id="qr-toggle-btn"' not in response.text
     assert 'id="queue-library-shortcuts"' in response.text
-    assert 'href="/media"' in response.text
+    assert 'href="/media"' not in response.text
     assert 'href="/upload"' in response.text
     assert 'href="/queue/lyrics"' in response.text
     assert 'accept=".lrc,.txt,.json,.ttml"' in response.text

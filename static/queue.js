@@ -171,6 +171,7 @@ let queueAsEnabled = false;
 let queueAsModalResolver = null;
 let queueConfigSelectedQueueAsGuestId = null;
 let currentQueueState = [];
+let selectedQueueItemId = null;
 let refreshInterval = null;
 let queueRecoveryTimeout = null;
 let queueRefreshPromise = null;
@@ -1721,8 +1722,10 @@ function updateQueueDisplay(queue) {
 function renderQueueStageItem(item, movableIndexById, movableCount) {
     const isPlaying = item.status === 'playing';
     const isProcessing = ['downloading', 'processing'].includes(item.status);
-    const canOpenTaskDetails = isProcessing && Number.isFinite(Number(item.task_id));
-    const canOpenMediaDetails = ['ready', 'completed'].includes(item.status) && Number.isFinite(Number(item.media_id));
+    const canOpenTaskDetails = isAdminUser && isProcessing && Number.isFinite(Number(item.task_id));
+    const canOpenMediaDetails = isAdminUser && ['ready', 'completed'].includes(item.status) && Number.isFinite(Number(item.media_id));
+    const canSelect = canEditQueue && !isPlaying;
+    const isSelected = canSelect && String(selectedQueueItemId) === String(item.id);
     const thumbnail = escapeHtml(appUrl(item.thumbnail || '/static/karaoke-icon.png'));
     const movableIndex = movableIndexById.get(String(item.id));
     const moveControls = canEditQueue && !isPlaying ? `
@@ -1740,8 +1743,19 @@ function renderQueueStageItem(item, movableIndexById, movableCount) {
     const cancelActionHtml = item.can_cancel_task ? `
         <button class="queue-row-action text-error hover:bg-error/15" onclick="cancelTask('${item.task_id}', this)" title="${escapeHtml(t('queue.cancel_task'))}" aria-label="${escapeHtml(t('queue.cancel_task'))}"><span class="material-symbols-outlined text-[19px]">close</span></button>` : '';
     const actionHtml = retryActionHtml + cancelActionHtml + (item.can_cancel_task ? '' : removeActionHtml);
+    const movableIndex0 = movableIndex === 0;
+    const pillClass = 'inline-flex min-h-10 items-center gap-1 rounded-full px-3 text-xs font-bold transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-50';
+    const detailsButton = canOpenMediaDetails || canOpenTaskDetails ? `
+                    <button type="button" class="${pillClass} bg-surface-container-highest text-on-surface" onclick="${canOpenMediaDetails ? `openQueueMediaItem('${item.media_id}')` : `openQueueTaskInMedia('${item.task_id}')`}"><span class="material-symbols-outlined text-base">info</span>${escapeHtml(t('common.details'))}</button>` : '';
+    const selectionHtml = isSelected ? `
+                <div class="mt-2 flex flex-wrap gap-2">
+                    <button type="button" class="${pillClass} bg-primary text-on-primary" onclick="playQueueItemNow('${item.id}', this)" ${item.status === 'ready' ? '' : 'disabled'}><span class="material-symbols-outlined text-base">play_arrow</span>${escapeHtml(t('stage.play_now'))}</button>
+                    <button type="button" class="${pillClass} bg-surface-container-highest text-on-surface" onclick="moveSong('${item.id}', 'top')" ${movableIndex0 ? 'disabled' : ''}><span class="material-symbols-outlined text-base">vertical_align_top</span>${escapeHtml(t('queue.play_next'))}</button>${detailsButton}
+                </div>` : '';
+    const lyricsLinkHtml = isPlaying ? `
+                <a href="${escapeHtml(appUrl('/queue/lyrics'))}" class="mt-2 inline-flex min-h-10 items-center gap-1 rounded-full bg-primary/15 px-3 text-xs font-bold text-primary transition-all active:scale-95"><span class="material-symbols-outlined text-base">lyrics</span>${escapeHtml(t('queue.lyrics_on_phone'))}</a>` : '';
     return `
-        <article class="queue-item queue-stage-item ${isPlaying ? 'queue-stage-item-playing' : ''} ${canOpenTaskDetails || canOpenMediaDetails ? 'cursor-pointer hover:border-primary/30' : ''}" data-id="${item.id}" data-media-id="${item.media_id ?? ''}" data-task-id="${item.task_id ?? ''}" data-status="${item.status}" data-processing-progress="${item.processing_progress ?? ''}" data-processing-label="${escapeHtml(item.processing_label || '')}">
+        <article class="queue-item queue-stage-item ${isPlaying ? 'queue-stage-item-playing' : ''} ${isSelected ? 'border-primary/40' : ''} ${canSelect || canOpenTaskDetails || canOpenMediaDetails ? 'cursor-pointer hover:border-primary/30' : ''}" data-id="${item.id}" data-media-id="${item.media_id ?? ''}" data-task-id="${item.task_id ?? ''}" data-status="${item.status}" data-processing-progress="${item.processing_progress ?? ''}" data-processing-label="${escapeHtml(item.processing_label || '')}">
             ${moveControls}
             <div class="queue-cover ${isPlaying ? 'queue-cover-playing' : ''}"><img src="${thumbnail}" alt="${escapeHtml(item.title)}" class="h-full w-full object-cover" onerror="this.parentElement.innerHTML='<span class=\\'material-symbols-outlined text-2xl text-on-surface-variant\\'>music_note</span>'"></div>
             <div class="min-w-0 flex-1">
@@ -1752,7 +1766,7 @@ function renderQueueStageItem(item, movableIndexById, movableCount) {
                 </div>
                 ${item.artist ? `<p class="mt-0.5 truncate text-sm text-on-surface-variant">${escapeHtml(item.artist)}</p>` : ''}
                 ${item.requested_by_name ? `<p class="mt-1 truncate text-[11px] font-medium text-on-surface-variant">${escapeHtml(t('queue.requested_by', { name: item.requested_by_name }))}</p>` : ''}
-                ${statusHtml}
+                ${statusHtml}${selectionHtml}${lyricsLinkHtml}
             </div>
             <div class="flex shrink-0 items-center">${actionHtml}</div>
         </article>`;
@@ -1793,6 +1807,14 @@ function handleQueueItemCardClick(event) {
     const status = queueItem.dataset.status;
     const mediaId = Number(queueItem.dataset.mediaId);
     const taskId = Number(queueItem.dataset.taskId);
+    if (canEditQueue && status !== 'playing') {
+        selectedQueueItemId = String(selectedQueueItemId) === queueItem.dataset.id ? null : queueItem.dataset.id;
+        updateQueueDisplay(currentQueueState);
+        return;
+    }
+    if (!isAdminUser) {
+        return;
+    }
     if (['ready', 'completed'].includes(status) && Number.isFinite(mediaId) && mediaId > 0) {
         openQueueMediaItem(mediaId);
         return;
@@ -2027,6 +2049,25 @@ function handleCurrentItemChanged(eventDetail) {
         }));
 }
 
+async function playQueueItemNow(itemId, button) {
+    if (button) button.disabled = true;
+    try {
+        const response = await fetch(window.KaraokeURLs.appUrl(`/api/queue/skip-to/${itemId}`), { method: 'POST' });
+        if (!response.ok) {
+            const payload = await response.json().catch(() => ({}));
+            alert(payload?.detail || t('queue.play_now_failed'));
+            return;
+        }
+        selectedQueueItemId = null;
+        await refreshQueue(true);
+    } catch (error) {
+        console.error('Error playing queue item:', error);
+        alert(t('queue.play_now_failed'));
+    } finally {
+        if (button) button.disabled = false;
+    }
+}
+
 async function moveSong(songId, direction) {
     try {
         const response = await fetch(window.KaraokeURLs.appUrl(`/api/queue/${songId}/move`), {
@@ -2151,6 +2192,9 @@ async function retryTask(taskId, button) {
 }
 
 window.moveSong = moveSong;
+window.playQueueItemNow = playQueueItemNow;
+window.openQueueMediaItem = openQueueMediaItem;
+window.openQueueTaskInMedia = openQueueTaskInMedia;
 window.cancelTask = cancelTask;
 window.retryTask = retryTask;
 

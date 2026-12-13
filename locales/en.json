@@ -948,5 +948,9 @@
   "queue.lyrics_redo_failed": "Couldn't start redo",
   "queue.lyrics_hide_failed": "Couldn't change lyrics",
   "task.lyrics_updated": "Lyrics updated",
-  "task.lyrics_not_found": "No new lyrics found"
+  "task.lyrics_not_found": "No new lyrics found",
+  "common.details": "Details",
+  "queue.lyrics_on_phone": "Lyrics on my phone",
+  "queue.play_next": "Play next",
+  "queue.play_now_failed": "Could not play this song now"
 }

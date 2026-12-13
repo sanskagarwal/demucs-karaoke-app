@@ -417,10 +417,12 @@ async def settings_page(request: Request, db: Session = Depends(get_db)):
 
 @router.get("/media", response_class=HTMLResponse)
 async def media_management_page(request: Request, db: Session = Depends(get_db)):
-    """Media management page backed by persisted media library rows."""
+    """Media management page backed by persisted media library rows (admins only)."""
+    is_admin = get_admin_user(request, db) is not None
+    if not is_admin:
+        return RedirectResponse(url=app_url("/queue"), status_code=302)
     media_items = media_library_service.list_media_items(db)
     media_stats = media_library_service.get_media_stats(db)
-    is_admin = get_admin_user(request, db) is not None
     task_items = processing_task_service.list_tasks_for_viewer(
         db,
         is_admin=is_admin,

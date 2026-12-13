@@ -314,7 +314,7 @@ class QueueItemCreate(BaseModel):
 class QueueItemMoveRequest(BaseModel):
     """Request to move a queue item within the active ordering."""
 
-    direction: Literal["up", "down"]
+    direction: Literal["up", "down", "top"]
 
 
 class QueueItemLyricsHiddenRequest(BaseModel):

@@ -2356,6 +2356,7 @@ function renderQueuePreview(queue) {
                     <p class="truncate text-[11px] text-on-surface-variant">${subtitle}</p>
                 </div>
                 ${actionButton("play", item, "play_arrow", t("stage.play_now"), item.status !== "ready", "text-primary")}
+                ${actionButton("top", item, "vertical_align_top", t("queue.play_next"), index === 0)}
                 ${actionButton("up", item, "keyboard_arrow_up", t("queue.move_up"), index === 0)}
                 ${actionButton("down", item, "keyboard_arrow_down", t("queue.move_down"), index === upcoming.length - 1)}
                 ${actionButton("remove", item, "close", t("queue.remove"), false, "hover:text-error")}
@@ -2396,6 +2397,7 @@ async function runStageQueueAction(action, itemId) {
         play: [`/api/queue/skip-to/${itemId}`, { method: "POST" }],
         up: [`/api/queue/${itemId}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ direction: "up" }) }],
         down: [`/api/queue/${itemId}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ direction: "down" }) }],
+        top: [`/api/queue/${itemId}/move`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ direction: "top" }) }],
         remove: [`/api/queue/${itemId}`, { method: "DELETE" }],
     };
     const request = requests[action];

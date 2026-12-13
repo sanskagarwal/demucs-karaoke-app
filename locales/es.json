@@ -948,5 +948,9 @@
   "queue.lyrics_redo_failed": "No se pudo rehacer",
   "queue.lyrics_hide_failed": "No se pudo cambiar la letra",
   "task.lyrics_updated": "Letra actualizada",
-  "task.lyrics_not_found": "No se encontró letra nueva"
+  "task.lyrics_not_found": "No se encontró letra nueva",
+  "common.details": "Detalles",
+  "queue.lyrics_on_phone": "Letra en mi teléfono",
+  "queue.play_next": "Reproducir a continuación",
+  "queue.play_now_failed": "No se pudo reproducir esta canción ahora"
 }

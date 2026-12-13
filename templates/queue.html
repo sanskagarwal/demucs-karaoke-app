@@ -49,7 +49,8 @@
                         <span class="material-symbols-outlined text-base">search</span>
                     </button>
                 </div>
-                <div id="queue-library-shortcuts" class="grid grid-cols-3 gap-2">
+                <div id="queue-library-shortcuts" class="grid {% if is_admin %}grid-cols-3{% else %}grid-cols-2{% endif %} gap-2">
+                    {% if is_admin %}
                     <a
                         href="{{ app_url('/media') }}"
                         class="group inline-flex min-h-10 min-w-0 flex-row items-center justify-center gap-1 rounded-xl border border-outline-variant/20 bg-surface-container-high/70 px-1.5 py-1.5 text-left transition-all hover:border-primary/30 hover:bg-surface-container-high active:scale-[0.99] sm:min-h-12 sm:gap-2 sm:px-3 sm:py-2"
@@ -59,6 +60,7 @@
                         </span>
                         <span class="min-w-0 truncate whitespace-nowrap text-[10px] font-bold leading-none text-on-surface sm:text-sm">{{ t('media.library') }}</span>
                     </a>
+                    {% endif %}
                     <a
                         href="{{ app_url('/upload') }}"
                         class="group inline-flex min-h-10 min-w-0 flex-row items-center justify-center gap-1 rounded-xl border border-outline-variant/20 bg-surface-container-high/70 px-1.5 py-1.5 text-left transition-all hover:border-primary/30 hover:bg-surface-container-high active:scale-[0.99] sm:min-h-12 sm:gap-2 sm:px-3 sm:py-2"
@@ -414,7 +416,7 @@
             {% endif %}
         </div>
             </div>
-            {% if can_edit_queue %}
+            {% if is_admin %}
             <details id="party-prep-panel" class="collapsible-panel group mt-4 rounded-xl bg-surface-container-low p-4">
                 <summary class="flex cursor-pointer list-none items-center justify-between gap-3">
                     <span class="flex items-center gap-2 font-headline text-base font-bold text-on-surface">

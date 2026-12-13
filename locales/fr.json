@@ -948,5 +948,9 @@
   "queue.lyrics_redo_failed": "Impossible de refaire",
   "queue.lyrics_hide_failed": "Impossible de modifier les paroles",
   "task.lyrics_updated": "Paroles mises à jour",
-  "task.lyrics_not_found": "Aucune nouvelle parole trouvée"
+  "task.lyrics_not_found": "Aucune nouvelle parole trouvée",
+  "common.details": "Détails",
+  "queue.lyrics_on_phone": "Paroles sur mon téléphone",
+  "queue.play_next": "Lire ensuite",
+  "queue.play_now_failed": "Impossible de lire ce morceau maintenant"
 }
