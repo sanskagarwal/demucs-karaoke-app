@@ -1023,5 +1023,14 @@
   "queue.move_to_end": "移到最後",
   "queue.next_chip": "下一首",
   "queue.played_count": "已播放（{count}）",
-  "queue.tap_hold_hint": "點按歌曲查看選項 · 長按拖曳可排序"
+  "queue.tap_hold_hint": "點按歌曲查看選項 · 長按拖曳可排序",
+  "queue.reaction_heart": "愛心",
+  "queue.reaction_santa": "聖誕老人",
+  "queue.reaction_gift": "禮物",
+  "queue.reaction_bell": "鈴鐺",
+  "queue.reaction_snowflake": "雪花",
+  "queue.reaction_star": "星星",
+  "queue.reaction_snowman": "雪人",
+  "queue.reaction_candy_cane": "拐杖糖",
+  "queue.xmas_decorations": "聖誕裝飾"
 }

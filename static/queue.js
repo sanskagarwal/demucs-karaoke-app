@@ -152,6 +152,7 @@ let modalConfigInitializing = false;
 let queueToastTimer = null;
 let queuePresenceUsers = [];
 let currentQueueState = [];
+let stageRemoteXmasTheme = true;
 let queueHistoryExpanded = false;
 let queueDragState = null;
 let queueDragPending = null;
@@ -2702,6 +2703,7 @@ function updateStageRemoteSeekForwardUi() {
     [stageRemoteSeekForwardBtn, stageRemoteSeekBackBtn].forEach((button) => {
         if (button) button.disabled = !connected || !stageRemoteCanControl || !hasConnectedStage;
     });
+    updateStageRemoteXmasUi();
 }
 
 function updateStageRemoteVocalsUi() {
@@ -3629,9 +3631,40 @@ window.addEventListener('stage_state_update', (event) => {
     ) {
         stageRemoteLyricsOffsetMs = lyricsOffsetMs;
     }
+    if (typeof event.detail?.xmas_theme === 'boolean') {
+        stageRemoteXmasTheme = event.detail.xmas_theme;
+    }
     updateStageRemoteVocalsUi();
     updateStageRemoteLyricsUi();
     updateStageRemoteSeekForwardUi();
+    updateStageRemoteXmasUi();
+});
+
+function updateStageRemoteXmasUi() {
+    const toggle = document.getElementById('stage-remote-xmas-toggle');
+    if (!toggle) {
+        return;
+    }
+    toggle.setAttribute('aria-checked', String(stageRemoteXmasTheme));
+    toggle.disabled = !(queueWebSocket && queueWebSocket.isConnected);
+}
+
+document.getElementById('stage-remote-xmas-toggle')?.addEventListener('click', () => {
+    const sent = queueWebSocket.send({
+        type: 'stage_command',
+        data: { command: 'set_xmas_theme', source: 'queue', enabled: !stageRemoteXmasTheme },
+        timestamp: Date.now(),
+    });
+    if (!sent) {
+        alert(t('queue.stage_offline'));
+    }
+});
+
+document.querySelectorAll('.xmas-toggle-icon').forEach((element) => {
+    element.innerHTML = window.ParaokeXmasIcons?.get('star') || '';
+});
+document.querySelectorAll('#reaction-bar [data-reaction]').forEach((button) => {
+    button.innerHTML = window.ParaokeXmasIcons?.get(button.dataset.reaction) || '';
 });
 
 window.addEventListener('stage_time_update', (event) => {
@@ -3901,7 +3934,7 @@ document.getElementById('reaction-bar')?.addEventListener('click', (event) => {
     if (now - lastReactionSentAt < REACTION_CLIENT_COOLDOWN_MS) return;
     const sent = queueWebSocket?.send({
         type: 'reaction',
-        data: { emoji: button.dataset.reaction, name: getCurrentSingerName() },
+        data: { reaction: button.dataset.reaction, name: getCurrentSingerName() },
     });
     if (!sent) return;
     lastReactionSentAt = now;

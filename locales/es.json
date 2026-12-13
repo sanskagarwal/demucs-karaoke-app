@@ -1023,5 +1023,14 @@
   "queue.move_to_end": "Mover al final",
   "queue.next_chip": "Siguiente",
   "queue.played_count": "Reproducidas ({count})",
-  "queue.tap_hold_hint": "Toca una canción para ver opciones · mantén y arrastra para reordenar"
+  "queue.tap_hold_hint": "Toca una canción para ver opciones · mantén y arrastra para reordenar",
+  "queue.reaction_heart": "Corazón",
+  "queue.reaction_santa": "Papá Noel",
+  "queue.reaction_gift": "Regalo",
+  "queue.reaction_bell": "Campana",
+  "queue.reaction_snowflake": "Copo de nieve",
+  "queue.reaction_star": "Estrella",
+  "queue.reaction_snowman": "Muñeco de nieve",
+  "queue.reaction_candy_cane": "Bastón de caramelo",
+  "queue.xmas_decorations": "Decoración navideña"
 }

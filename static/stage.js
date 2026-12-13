@@ -83,7 +83,6 @@ const stageLobbyQr = document.getElementById("stage-lobby-qr");
 const stageLobbyUrl = document.getElementById("stage-lobby-url");
 const stageLobbyQueue = document.getElementById("stage-lobby-queue");
 const stageLobbyThemeBtn = document.getElementById("stage-lobby-theme-btn");
-const STAGE_THEME_STORAGE_KEY = "paraoke.stage.theme";
 const STAGE_LOBBY_QUEUE_LIMIT = 6;
 const STAGE_LOBBY_SNOWFLAKES = 45;
 const STAGE_EDGE_SNOWFLAKES = 18;
@@ -1105,7 +1104,12 @@ function updateNowPlayingMeta(item) {
     }
     nowPlayingTitle.textContent = item.title || t("stage.lobby_title");
     const artist = item.artist || t("stage.lobby_artist");
-    nowPlayingArtist.textContent = item.requested_by_name ? `${artist} · 🎤 ${item.requested_by_name}` : artist;
+    if (item.requested_by_name) {
+        const hat = window.ParaokeXmasIcons?.santaHat || "";
+        nowPlayingArtist.innerHTML = `${escapeHtml(artist)} · <span class="stage-singer"><span class="stage-singer__hat" aria-hidden="true">${hat}</span><span class="stage-singer__mic" aria-hidden="true">🎤 </span>${escapeHtml(item.requested_by_name)}</span>`;
+    } else {
+        nowPlayingArtist.textContent = artist;
+    }
     const modeLabel = item.is_karaoke ? t("app.karaoke") : t("app.original");
     nowPlayingBadge.textContent = item.lyrics_auto ? `${modeLabel} · ${t("stage.auto_lyrics")}` : modeLabel;
 }
@@ -1129,32 +1133,61 @@ function updatePlaybackModeFlags(item) {
     syncLobbyVisibility();
 }
 
-function readStageTheme() {
-    try {
-        return window.localStorage?.getItem(STAGE_THEME_STORAGE_KEY) === "plain" ? "plain" : "xmas";
-    } catch {
-        return "xmas";
-    }
-}
-
 function applyStageTheme(theme) {
     if (stageMedia) stageMedia.dataset.stageTheme = theme;
     stageThemeBtn?.setAttribute("aria-pressed", String(theme === "xmas"));
-    if (!stageLobby) return;
-    stageLobby.dataset.theme = theme;
-    try {
-        window.localStorage?.setItem(STAGE_THEME_STORAGE_KEY, theme);
-    } catch {
-        // Theme still applies for this session.
-    }
+    if (stageLobby) stageLobby.dataset.theme = theme;
     if (theme === "xmas") {
         buildLobbySnow();
         buildEdgeSnow();
+        buildGarland();
     }
 }
 
+// The theme lives on the server so every phone remote and stage stay in sync.
 function toggleStageTheme() {
-    applyStageTheme(stageMedia?.dataset.stageTheme === "xmas" ? "plain" : "xmas");
+    const enabled = stageMedia?.dataset.stageTheme !== "xmas";
+    applyStageTheme(enabled ? "xmas" : "plain");
+    sendStageCommandRaw({
+        type: "stage_command",
+        data: { command: "set_xmas_theme", source: "stage", enabled },
+        timestamp: Date.now(),
+    });
+}
+
+const STAGE_GARLAND_SCALLOPS = 7;
+const STAGE_GARLAND_BULBS_PER_SCALLOP = 4;
+const STAGE_GARLAND_SAG = 0.7;
+const STAGE_GARLAND_COLORS = ["#ff4d5e", "#ffd84f", "#3ce36a", "#4fb7ff"];
+
+function buildGarland() {
+    const garland = document.getElementById("stage-garland");
+    if (!garland || garland.childElementCount) return;
+    const width = 700;
+    const segment = width / STAGE_GARLAND_SCALLOPS;
+    const sagUnits = 20 * STAGE_GARLAND_SAG;
+    let wire = "M0 0";
+    for (let index = 0; index < STAGE_GARLAND_SCALLOPS; index += 1) {
+        wire += ` Q${(index + 0.5) * segment} ${sagUnits * 2} ${(index + 1) * segment} 0`;
+    }
+    garland.innerHTML = `<svg class="stage-garland__wire" viewBox="0 0 ${width} 20" preserveAspectRatio="none"><path d="${wire}" fill="none" stroke="#1f3a25" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>`;
+    let bulbIndex = 0;
+    for (let scallop = 0; scallop < STAGE_GARLAND_SCALLOPS; scallop += 1) {
+        for (let step = 1; step <= STAGE_GARLAND_BULBS_PER_SCALLOP; step += 1) {
+            const t = step / (STAGE_GARLAND_BULBS_PER_SCALLOP + 1);
+            // Quadratic curve with the control point at twice the sag: y = 4 * sag * t * (1 - t).
+            const y = 4 * STAGE_GARLAND_SAG * t * (1 - t);
+            const bulb = document.createElement("span");
+            bulb.className = "stage-garland__bulb";
+            bulb.style.left = `${((scallop + t) / STAGE_GARLAND_SCALLOPS) * 100}%`;
+            bulb.style.top = `${y * 100}%`;
+            bulb.style.setProperty("--bulb", STAGE_GARLAND_COLORS[bulbIndex % STAGE_GARLAND_COLORS.length]);
+            bulb.style.animationDelay = `${-(Math.random() * 3).toFixed(2)}s`;
+            bulb.style.animationDuration = `${(2.2 + Math.random() * 1.6).toFixed(2)}s`;
+            garland.appendChild(bulb);
+            bulbIndex += 1;
+        }
+    }
 }
 
 // Sparse flakes in the outer strips only, so they never cross the lyrics.
@@ -1219,19 +1252,21 @@ function syncLobbyVisibility() {
 const STAGE_REACTION_MAX_ACTIVE = 30;
 const STAGE_REACTION_DURATION_MS = 4200;
 
-function spawnStageReaction(emoji, name) {
-    if (!stageReactions || typeof emoji !== "string" || !emoji) return;
+function spawnStageReaction(reaction, name) {
+    const icon = window.ParaokeXmasIcons?.get(reaction);
+    if (!stageReactions || !icon) return;
     if (stageReactions.childElementCount >= STAGE_REACTION_MAX_ACTIVE) {
         stageReactions.firstElementChild?.remove();
     }
     const bubble = document.createElement("div");
+    const rightPct = 2 + Math.random() * 10;
     bubble.className = "stage-reaction";
-    bubble.style.right = `${2 + Math.random() * 10}%`;
+    bubble.style.right = `${rightPct}%`;
     bubble.style.setProperty("--drift", `${(Math.random() * 6 - 3).toFixed(2)}cqw`);
     bubble.style.setProperty("--scale", (0.85 + Math.random() * 0.4).toFixed(2));
     const glyph = document.createElement("span");
-    glyph.className = "stage-reaction__emoji";
-    glyph.textContent = emoji;
+    glyph.className = "stage-reaction__icon";
+    glyph.innerHTML = icon;
     bubble.appendChild(glyph);
     if (typeof name === "string" && name.trim()) {
         const label = document.createElement("span");
@@ -1241,6 +1276,125 @@ function spawnStageReaction(emoji, name) {
     }
     stageReactions.appendChild(bubble);
     window.setTimeout(() => bubble.remove(), STAGE_REACTION_DURATION_MS);
+    playReactionEffect(reaction, rightPct);
+    bumpReactionSnow();
+}
+
+const stageEffects = document.getElementById("stage-effects");
+const STAGE_EFFECT_COOLDOWN_MS = { snowflake: 1500, gift: 1200, bell: 1800 };
+const stageEffectLastAt = {};
+
+function playReactionEffect(reaction, rightPct) {
+    const cooldown = STAGE_EFFECT_COOLDOWN_MS[reaction];
+    if (!cooldown || !stageEffects) return;
+    const now = Date.now();
+    if (now - (stageEffectLastAt[reaction] || 0) < cooldown) return;
+    stageEffectLastAt[reaction] = now;
+    if (reaction === "snowflake") spawnSnowFlurry();
+    else if (reaction === "gift") spawnConfettiBurst(rightPct);
+    else if (reaction === "bell") ringStageBell();
+}
+
+function spawnEffectLayer(className, lifetimeMs) {
+    const layer = document.createElement("div");
+    layer.className = className;
+    stageEffects.appendChild(layer);
+    window.setTimeout(() => layer.remove(), lifetimeMs);
+    return layer;
+}
+
+function spawnSnowFlurry() {
+    const layer = spawnEffectLayer("stage-effect-layer", 6500);
+    for (let index = 0; index < 40; index += 1) {
+        const flake = document.createElement("span");
+        const size = 3 + Math.random() * 6;
+        flake.className = "stage-flurry__flake";
+        flake.style.left = `${Math.random() * 100}%`;
+        flake.style.width = `${size}px`;
+        flake.style.height = `${size}px`;
+        flake.style.animationDuration = `${3 + Math.random() * 2.5}s`;
+        flake.style.animationDelay = `${(Math.random() * 0.8).toFixed(2)}s`;
+        flake.style.setProperty("--sway", `${(Math.random() * 8 - 4).toFixed(2)}cqw`);
+        layer.appendChild(flake);
+    }
+}
+
+const STAGE_CONFETTI_COLORS = ["#ff4d5e", "#ffd84f", "#3ce36a", "#4fb7ff", "#ffffff", "#ff8ad8"];
+
+function spawnConfettiBurst(rightPct) {
+    const layer = spawnEffectLayer("stage-effect-layer", 3000);
+    for (let index = 0; index < 48; index += 1) {
+        const piece = document.createElement("span");
+        const angle = (-160 + Math.random() * 140) * (Math.PI / 180);
+        const distance = 8 + Math.random() * 16;
+        piece.className = "stage-confetti__piece";
+        piece.style.right = `${rightPct + 2}%`;
+        piece.style.background = STAGE_CONFETTI_COLORS[index % STAGE_CONFETTI_COLORS.length];
+        piece.style.setProperty("--dx", `${(Math.cos(angle) * distance).toFixed(2)}cqw`);
+        piece.style.setProperty("--dy", `${(Math.sin(angle) * distance).toFixed(2)}cqw`);
+        piece.style.setProperty("--rot", `${Math.round(Math.random() * 720 - 360)}deg`);
+        piece.style.animationDelay = `${(Math.random() * 0.12).toFixed(2)}s`;
+        layer.appendChild(piece);
+    }
+}
+
+function ringStageBell() {
+    if (!stageMedia) return;
+    stageMedia.classList.remove("is-jingling");
+    // Restart the animation even if a previous jingle just finished.
+    void stageMedia.offsetWidth;
+    stageMedia.classList.add("is-jingling");
+    window.setTimeout(() => stageMedia.classList.remove("is-jingling"), 1400);
+}
+
+// More reactions in the last few seconds make the edge snow heavier, then it calms down.
+const STAGE_SNOW_WINDOW_MS = 12000;
+const STAGE_SNOW_LEVEL_THRESHOLDS = [5, 12, 24];
+const STAGE_SNOW_EXTRA_FLAKES = [14, 18, 24];
+const stageReactionTimes = [];
+let stageSnowLevel = 0;
+let stageSnowDecayTimer = null;
+
+function bumpReactionSnow() {
+    stageReactionTimes.push(Date.now());
+    updateReactionSnowLevel();
+}
+
+function updateReactionSnowLevel() {
+    const cutoff = Date.now() - STAGE_SNOW_WINDOW_MS;
+    while (stageReactionTimes.length && stageReactionTimes[0] < cutoff) stageReactionTimes.shift();
+    const count = stageReactionTimes.length;
+    const level = STAGE_SNOW_LEVEL_THRESHOLDS.filter((threshold) => count >= threshold).length;
+    if (level !== stageSnowLevel) {
+        stageSnowLevel = level;
+        applyReactionSnowLevel();
+    }
+    if (stageSnowDecayTimer) window.clearTimeout(stageSnowDecayTimer);
+    stageSnowDecayTimer = count ? window.setTimeout(updateReactionSnowLevel, 2000) : null;
+}
+
+function applyReactionSnowLevel() {
+    if (!stageSnow) return;
+    stageSnow.dataset.level = String(stageSnowLevel);
+    for (let level = 1; level <= stageSnowLevel; level += 1) {
+        if (stageSnow.querySelector(`[data-snow-level="${level}"]`)) continue;
+        const fullWidth = level > 1;
+        for (let index = 0; index < STAGE_SNOW_EXTRA_FLAKES[level - 1]; index += 1) {
+            const flake = document.createElement("span");
+            const size = fullWidth ? 2 + Math.random() * 3 : 2 + Math.random() * 5;
+            const strip = Math.random() * 12;
+            flake.className = "stage-lobby__flake";
+            flake.dataset.snowLevel = String(level);
+            flake.style.left = fullWidth ? `${Math.random() * 100}%` : `${index % 2 === 0 ? strip : 88 + strip}%`;
+            flake.style.width = `${size}px`;
+            flake.style.height = `${size}px`;
+            flake.style.opacity = String(fullWidth ? 0.2 + Math.random() * 0.3 : 0.35 + Math.random() * 0.4);
+            flake.style.animationDuration = `${8 + Math.random() * 8}s`;
+            flake.style.animationDelay = `${-Math.random() * 16}s`;
+            flake.style.setProperty("--sway", `${(Math.random() * 2 - 1).toFixed(2)}cqw`);
+            stageSnow.appendChild(flake);
+        }
+    }
 }
 
 function renderLobbyQueue(queue) {
@@ -1949,6 +2103,9 @@ async function runInitialMultitrackResync() {
 
 function applyStageStateFromServer(data) {
     if (!data || typeof data !== "object") return;
+    if (typeof data.xmas_theme === "boolean") {
+        applyStageTheme(data.xmas_theme ? "xmas" : "plain");
+    }
     if (typeof data.sync_version === "number" && Number.isFinite(data.sync_version)) {
         lastHandledSyncVersion = Math.max(lastHandledSyncVersion, data.sync_version);
     }
@@ -2759,7 +2916,7 @@ function connectStageWebSocket(force = false) {
                 return;
             }
             if (messageType === "reaction") {
-                spawnStageReaction(message?.data?.emoji, message?.data?.name);
+                spawnStageReaction(message?.data?.reaction, message?.data?.name);
                 return;
             }
             if (messageType === "stage_state_update") {
@@ -3310,7 +3467,7 @@ currentPrimaryKind = mediaKindFromItem(INITIAL_CURRENT_ITEM);
 currentPrimarySrc = INITIAL_CURRENT_ITEM?.media_path || STAGE_LOBBY_MEDIA_URL;
 currentItem = INITIAL_CURRENT_ITEM;
 updateLyricsOffsetUi();
-applyStageTheme(readStageTheme());
+applyStageTheme("xmas");
 updateLobbyQr();
 renderLobbyQueue([]);
 stageLobbyThemeBtn?.addEventListener("click", toggleStageTheme);

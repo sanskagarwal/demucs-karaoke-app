@@ -31,7 +31,7 @@ from services.auth_service import ADMIN_SESSION_COOKIE
 from services.queue_service import QueueService
 from services.websocket_manager import (
     LYRICS_OFFSET_LIMIT_MS,
-    REACTION_EMOJIS,
+    REACTION_IDS,
     REACTION_RATE_LIMIT,
     REACTION_RATE_WINDOW_SECONDS,
     STAGE_PITCH_SEMITONES_LIMIT,
@@ -720,8 +720,8 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
 
             if data.get("type") == "reaction":
                 payload = data.get("data")
-                emoji = payload.get("emoji") if isinstance(payload, dict) else None
-                if emoji not in REACTION_EMOJIS:
+                reaction = payload.get("reaction") if isinstance(payload, dict) else None
+                if reaction not in REACTION_IDS:
                     await _send_ws_error(websocket, "Unsupported reaction")
                     continue
                 now = time.monotonic()
@@ -731,7 +731,7 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
                     continue
                 reaction_times.append(now)
                 await manager.broadcast_reaction(
-                    emoji, _normalize_presence_value(payload.get("name"), max_length=24)
+                    reaction, _normalize_presence_value(payload.get("name"), max_length=24)
                 )
                 continue
 
@@ -750,7 +750,7 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
 
                 command = payload.get("command")
                 source = payload.get("source", "unknown")
-                if command not in {"play", "pause", "skip", "seek", "seek_relative", "resync", "set_vocals_enabled", "set_vocals_volume", "set_pitch", "set_tempo", "set_lyrics_offset", "set_lyrics_enabled", "set_background_media_enabled", "apply_lyrics_settings"}:
+                if command not in {"play", "pause", "skip", "seek", "seek_relative", "resync", "set_vocals_enabled", "set_vocals_volume", "set_pitch", "set_tempo", "set_lyrics_offset", "set_lyrics_enabled", "set_background_media_enabled", "apply_lyrics_settings", "set_xmas_theme"}:
                     await manager.send_personal_message(
                         {
                             "type": "error",
@@ -853,6 +853,15 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
                         },
                         target_stage_id=target_stage_id,
                     )
+                    continue
+
+                if command == "set_xmas_theme":
+                    # Decorations aren't tied to the current song, so any guest may toggle them.
+                    enabled = payload.get("enabled")
+                    if not isinstance(enabled, bool):
+                        await _send_ws_error(websocket, "set_xmas_theme requires boolean enabled")
+                        continue
+                    await manager.set_stage_xmas_theme(enabled, source=source)
                     continue
 
                 if not _can_control_current_stage(

@@ -63,6 +63,13 @@
             </div>
 
             <div id="stage-snow" class="stage-snow" aria-hidden="true"></div>
+            <div id="stage-xmas-decor" class="stage-xmas-decor" aria-hidden="true">
+                <div id="stage-garland" class="stage-garland"></div>
+                <svg class="stage-snowdrift stage-snowdrift--left" viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0 40V12C18 4 34 14 52 10s30-8 46 4 26 10 40 14 34 6 62 10Z" fill="#f4f8ff"/><path d="M0 40V26c26-6 52 2 80 4s70 4 120 10Z" fill="#dbe9f7"/></svg>
+                <svg class="stage-snowdrift stage-snowdrift--right" viewBox="0 0 200 40" preserveAspectRatio="none"><path d="M0 40V12C18 4 34 14 52 10s30-8 46 4 26 10 40 14 34 6 62 10Z" fill="#f4f8ff"/><path d="M0 40V26c26-6 52 2 80 4s70 4 120 10Z" fill="#dbe9f7"/></svg>
+                <div id="stage-chime-glow" class="stage-chime-glow"></div>
+            </div>
+            <div id="stage-effects" class="stage-effects" aria-hidden="true"></div>
             <div id="stage-reactions" class="stage-reactions" aria-hidden="true"></div>
             <div id="stage-lobby" class="stage-lobby{% if current %} hidden{% endif %}" data-theme="xmas" aria-live="polite">
                 <div id="stage-lobby-snow" class="stage-lobby__snow" aria-hidden="true"></div>
@@ -671,5 +678,6 @@ window.KaraokeStageConfig = {
     soundTouchProcessorUrl: {{ static_asset_url('/static/vendor/soundtouch/soundtouch-processor.js') | tojson }},
 };
 </script>
+<script src="{{ static_asset_url('/static/xmas_icons.js') }}"></script>
 <script src="{{ static_asset_url('/static/stage.js') }}"></script>
 {% endblock %}

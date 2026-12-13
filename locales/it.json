@@ -1023,5 +1023,14 @@
   "queue.move_to_end": "Sposta in fondo",
   "queue.next_chip": "Prossima",
   "queue.played_count": "Riprodotte ({count})",
-  "queue.tap_hold_hint": "Tocca un brano per le opzioni · tieni premuto e trascina per riordinare"
+  "queue.tap_hold_hint": "Tocca un brano per le opzioni · tieni premuto e trascina per riordinare",
+  "queue.reaction_heart": "Cuore",
+  "queue.reaction_santa": "Babbo Natale",
+  "queue.reaction_gift": "Regalo",
+  "queue.reaction_bell": "Campana",
+  "queue.reaction_snowflake": "Fiocco di neve",
+  "queue.reaction_star": "Stella",
+  "queue.reaction_snowman": "Pupazzo di neve",
+  "queue.reaction_candy_cane": "Bastoncino di zucchero",
+  "queue.xmas_decorations": "Decorazioni natalizie"
 }

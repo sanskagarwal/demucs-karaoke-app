@@ -781,6 +781,21 @@ def test_websocket_stage_command_state_broadcasts(client):
                 vocals_enabled=True,
             )
 
+def test_websocket_guest_can_toggle_xmas_theme_without_playing_item(client):
+    """Christmas decorations are shared stage state that any guest can switch, even between songs."""
+    client.cookies.clear()
+    reset_stage_state()
+    try:
+        with connected_websocket(client, "queue") as sender:
+            sender.send_json({"type": "stage_command", "data": {"command": "set_xmas_theme", "enabled": "yes"}})
+            assert_event_fields(receive_non_ping(sender), "error", detail="set_xmas_theme requires boolean enabled")
+            sender.send_json({"type": "stage_command", "data": {"command": "set_xmas_theme", "enabled": False, "source": "queue"}})
+            assert_event_fields(receive_non_ping(sender), "stage_state_update", xmas_theme=False)
+        assert manager.get_stage_state()["xmas_theme"] is False
+    finally:
+        reset_stage_state()
+
+
 def test_websocket_guest_stage_command_authorization(client):
     """Guest control should reject unauthorized items and allow owned/delegated ones."""
     client.cookies.clear()
@@ -1366,18 +1381,18 @@ def test_websocket_stage_time_update_requires_admin(client):
 
 
 def test_websocket_reactions_reach_stage_with_rate_limit(client):
-    """Guest emoji reactions are forwarded to stages, validated, and rate limited per connection."""
+    """Guest reactions are forwarded to stages, validated, and rate limited per connection."""
     with connected_websocket(client, "stage") as stage:
         drain_stage_clock_update(stage)
         with connected_websocket(client, "queue") as sender:
-            sender.send_json({"type": "reaction", "data": {"emoji": "💩"}})
+            sender.send_json({"type": "reaction", "data": {"reaction": "💩"}})
             assert_event_fields(receive_non_ping(sender), "error", detail="Unsupported reaction")
             for _ in range(8):
-                sender.send_json({"type": "reaction", "data": {"emoji": "🎉", "name": "  Asha  "}})
+                sender.send_json({"type": "reaction", "data": {"reaction": "gift", "name": "  Asha  "}})
             sender.send_json({"type": "reaction", "data": "bad"})
             assert_event_fields(receive_non_ping(sender), "error", detail="Unsupported reaction")
             for _ in range(6):
-                assert_event_fields(receive_non_ping(stage), "reaction", emoji="🎉", name="Asha")
+                assert_event_fields(receive_non_ping(stage), "reaction", reaction="gift", name="Asha")
         with connected_websocket(client, "queue") as other:
-            other.send_json({"type": "reaction", "data": {"emoji": "👏"}})
-            assert_event_fields(receive_non_ping(stage), "reaction", emoji="👏", name=None)
+            other.send_json({"type": "reaction", "data": {"reaction": "bell"}})
+            assert_event_fields(receive_non_ping(stage), "reaction", reaction="bell", name=None)

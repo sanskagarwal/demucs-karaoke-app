@@ -1023,5 +1023,14 @@
   "queue.move_to_end": "Placer à la fin",
   "queue.next_chip": "Suivant",
   "queue.played_count": "Jouées ({count})",
-  "queue.tap_hold_hint": "Touchez un titre pour les options · maintenez et glissez pour réordonner"
+  "queue.tap_hold_hint": "Touchez un titre pour les options · maintenez et glissez pour réordonner",
+  "queue.reaction_heart": "Cœur",
+  "queue.reaction_santa": "Père Noël",
+  "queue.reaction_gift": "Cadeau",
+  "queue.reaction_bell": "Cloche",
+  "queue.reaction_snowflake": "Flocon",
+  "queue.reaction_star": "Étoile",
+  "queue.reaction_snowman": "Bonhomme de neige",
+  "queue.reaction_candy_cane": "Sucre d’orge",
+  "queue.xmas_decorations": "Décorations de Noël"
 }

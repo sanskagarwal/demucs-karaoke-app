@@ -1023,5 +1023,14 @@
   "queue.move_to_end": "Move to end",
   "queue.next_chip": "Next",
   "queue.played_count": "Played ({count})",
-  "queue.tap_hold_hint": "Tap a song for options · hold and drag to reorder"
+  "queue.tap_hold_hint": "Tap a song for options · hold and drag to reorder",
+  "queue.reaction_heart": "Heart",
+  "queue.reaction_santa": "Santa",
+  "queue.reaction_gift": "Gift",
+  "queue.reaction_bell": "Bell",
+  "queue.reaction_snowflake": "Snowflake",
+  "queue.reaction_star": "Star",
+  "queue.reaction_snowman": "Snowman",
+  "queue.reaction_candy_cane": "Candy cane",
+  "queue.xmas_decorations": "Christmas decorations"
 }

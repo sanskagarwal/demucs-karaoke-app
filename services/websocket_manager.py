@@ -14,7 +14,7 @@ STAGE_PITCH_SEMITONES_LIMIT = 6
 STAGE_TEMPO_MIN = 0.75
 STAGE_TEMPO_MAX = 1.25
 LYRICS_OFFSET_LIMIT_MS = 10000
-REACTION_EMOJIS = frozenset({"👏", "❤️", "🎄", "🔥", "😂", "🎉"})
+REACTION_IDS = frozenset({"heart", "santa", "gift", "bell", "snowflake", "star", "snowman", "candy_cane"})
 REACTION_RATE_LIMIT = 6
 REACTION_RATE_WINDOW_SECONDS = 3.0
 
@@ -42,6 +42,7 @@ class ConnectionManager:
             "tempo": 1.0,
             "lyrics_offset_ms": 0,
             "lyrics_offset_media_id": None,
+            "xmas_theme": True,
         }
         self._sync_version = 0
         self._owner_loop: asyncio.AbstractEventLoop | None = None
@@ -285,13 +286,13 @@ class ConnectionManager:
             websocket,
         )
 
-    async def broadcast_reaction(self, emoji: str, name: str | None) -> None:
-        """Show a guest emoji reaction on every connected stage display."""
+    async def broadcast_reaction(self, reaction: str, name: str | None) -> None:
+        """Show a guest reaction on every connected stage display."""
         targets = await self._get_connections_by_roles({"stage"})
         await self._broadcast_to_connections(
             {
                 "type": "reaction",
-                "data": {"emoji": emoji, "name": name},
+                "data": {"reaction": reaction, "name": name},
                 "timestamp": self._timestamp(),
             },
             targets,
@@ -702,6 +703,7 @@ class ConnectionManager:
                     "tempo": state["tempo"],
                     "lyrics_offset_ms": state["lyrics_offset_ms"],
                     "lyrics_offset_media_id": state["lyrics_offset_media_id"],
+                    "xmas_theme": state.get("xmas_theme", True),
                     "source": source,
                 },
                 "timestamp": self._timestamp(),
@@ -797,6 +799,11 @@ class ConnectionManager:
         clamped = max(-LYRICS_OFFSET_LIMIT_MS, min(LYRICS_OFFSET_LIMIT_MS, int(offset_ms)))
         self._stage_state["lyrics_offset_ms"] = clamped
         self._stage_state["lyrics_offset_media_id"] = int(media_id)
+        await self.broadcast_stage_state_update(source=source)
+
+    async def set_stage_xmas_theme(self, enabled: bool, source: str = "unknown"):
+        """Turn the Christmas decorations on every stage on or off."""
+        self._stage_state["xmas_theme"] = bool(enabled)
         await self.broadcast_stage_state_update(source=source)
 
     async def reset_stage_state(self, source: str = "unknown"):

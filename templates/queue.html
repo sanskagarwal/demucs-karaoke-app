@@ -130,6 +130,10 @@
                         <span class="collapsible-chevron material-symbols-outlined text-base text-on-surface-variant">expand_more</span>
                     </summary>
                     <div class="flex flex-col gap-3 pt-4">
+                    <div class="flex items-center justify-between gap-3 px-1">
+                        <span class="flex min-w-0 items-center gap-2 text-[11px] font-bold text-on-surface-variant sm:text-xs"><span class="xmas-toggle-icon" aria-hidden="true"></span><span class="truncate">{{ t('queue.xmas_decorations') }}</span></span>
+                        <button id="stage-remote-xmas-toggle" type="button" role="switch" aria-checked="true" class="xmas-switch" aria-label="{{ t('queue.xmas_decorations') }}" disabled><span class="xmas-switch__knob"></span></button>
+                    </div>
                     <div id="stage-remote-keytempo-control" class="flex flex-col gap-1.5" role="group" aria-label="{{ t('stage.key') }}">
                         <span class="text-[11px] font-bold uppercase tracking-widest text-on-surface-variant">{{ t('queue.key_hint') }}</span>
                         <div class="grid min-h-11 grid-cols-[2.25rem_minmax(0,1fr)_2.25rem] items-center gap-1 rounded-full border border-outline-variant/20 bg-surface-container-high px-1.5 py-1 shadow-inner shadow-black/10 sm:min-h-12">
@@ -653,8 +657,8 @@
 </div>
 
 <div id="reaction-bar" class="reaction-bar hidden" role="group" aria-label="{{ t('queue.reactions') }}">
-    {% for emoji in ["👏", "❤️", "🎄", "🔥", "😂", "🎉"] %}
-    <button type="button" class="reaction-bar__btn" data-reaction="{{ emoji }}" aria-label="{{ t('queue.send_reaction') }} {{ emoji }}">{{ emoji }}</button>
+    {% for reaction in ["heart", "santa", "gift", "bell", "snowflake", "star", "snowman", "candy_cane"] %}
+    <button type="button" class="reaction-bar__btn" data-reaction="{{ reaction }}" aria-label="{{ t('queue.send_reaction') }}: {{ t('queue.reaction_' ~ reaction) }}" title="{{ t('queue.reaction_' ~ reaction) }}"></button>
     {% endfor %}
 </div>
 <div id="queue-toast" class="pointer-events-none fixed bottom-36 right-4 z-50 translate-y-3 rounded-lg border border-primary/30 bg-surface-container px-4 py-2 text-sm text-on-surface opacity-0 transition-all duration-200" role="status" aria-live="polite">
@@ -668,6 +672,7 @@
 <script>
     window.KARAOKE_STAGE_VOCALS_VOLUME_DEFAULT = {{ stage_vocals_volume_default | tojson }};
 </script>
+<script src="{{ static_asset_url('/static/xmas_icons.js') }}"></script>
 <script src="{{ static_asset_url('/static/queue.js') }}"></script>
 <script>
 function getCookieValue(name) {

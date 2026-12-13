@@ -347,14 +347,20 @@ input.settings-input-accent { color: #00f2ff; }
 
 .reaction-bar__btn {
     display: inline-flex;
-    height: 2.75rem;
-    width: 2.75rem;
+    height: min(2.75rem, calc((100vw - 3rem) / 8));
+    width: min(2.75rem, calc((100vw - 3rem) / 8));
     align-items: center;
     justify-content: center;
     border-radius: 9999px;
     font-size: 1.5rem;
     line-height: 1;
     transition: transform 120ms ease, background-color 120ms ease;
+}
+
+.reaction-bar__btn svg {
+    width: 72%;
+    height: 72%;
+    pointer-events: none;
 }
 
 .reaction-bar__btn:hover {
@@ -451,3 +457,33 @@ body:has(.app-tab-bar) {
     text-transform: uppercase;
     letter-spacing: 0.05em;
 }
+
+.xmas-toggle-icon {
+    display: inline-flex;
+    width: 1.1rem;
+    height: 1.1rem;
+}
+
+.xmas-switch {
+    position: relative;
+    display: inline-flex;
+    height: 1.75rem;
+    width: 3rem;
+    flex: none;
+    align-items: center;
+    border-radius: 9999px;
+    background: rgba(231, 226, 254, 0.14);
+    transition: background 160ms ease;
+}
+.xmas-switch[aria-checked="true"] { background: #2fa84f; }
+.xmas-switch:disabled { opacity: 0.5; }
+.xmas-switch__knob {
+    position: absolute;
+    left: 0.2rem;
+    height: 1.35rem;
+    width: 1.35rem;
+    border-radius: 9999px;
+    background: #fff;
+    transition: transform 160ms ease;
+}
+.xmas-switch[aria-checked="true"] .xmas-switch__knob { transform: translateX(1.25rem); }
