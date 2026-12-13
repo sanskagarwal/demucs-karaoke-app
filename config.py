@@ -140,6 +140,8 @@ class Settings(BaseSettings):
     lyrics_provider_order: str = ""
     # Convert Devanagari (Hindi) lyrics to romanized Hinglish for display and alignment.
     lyrics_romanize_hindi: bool = True
+    # Party mode: every guest may reorder, remove, play-now and control the stage for any queue item.
+    queue_party_mode: bool = True
     ffmpeg_path: str = "ffmpeg"
     ffmpeg_audio_codec: str = ""
 

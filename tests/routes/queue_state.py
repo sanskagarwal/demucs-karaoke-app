@@ -387,6 +387,28 @@ def test_guest_cannot_remove_other_guest_queue_item(client):
     assert response.status_code == 403
     assert response.json()["detail"] == "Not allowed to remove this queue item"
 
+def test_party_mode_lets_any_guest_remove_and_reorder(client):
+    """With party mode on, guests can manage songs queued by others."""
+    settings.queue_party_mode = True
+    client.cookies.set("karaoke_guest_id", "guest-owner")
+    first = client.post(
+        "/api/queue/",
+        json={"youtube_id": "party-first", "title": "Party First", "is_karaoke": False},
+    ).json()
+    second = client.post(
+        "/api/queue/",
+        json={"youtube_id": "party-second", "title": "Party Second", "is_karaoke": False},
+    ).json()
+
+    client.cookies.set("karaoke_guest_id", "guest-other")
+    moved = client.post(f"/api/queue/{second['id']}/move", json={"direction": "up"})
+    removed = client.delete(f"/api/queue/{first['id']}")
+    listed = client.get("/api/queue/").json()
+
+    assert moved.status_code == 200
+    assert removed.status_code == 200
+    assert [item["id"] for item in listed] == [second["id"]]
+
 def test_guest_cannot_remove_owned_playing_queue_item(client):
     """Guest users should not be able to remove their own currently playing queue item."""
     client.cookies.set("karaoke_guest_id", "guest-owner")

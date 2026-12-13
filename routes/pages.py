@@ -322,6 +322,7 @@ async def queue_page(request: Request, db: Session = Depends(get_db)):
             "singer_name": singer_name,
             "needs_singer_name": not singer_name,
             "is_admin": is_admin,
+            "can_edit_queue": is_admin or settings.queue_party_mode,
             "stage_vocals_volume_default": runtime_settings.stage_vocals_volume_default,
             "ws_heartbeat_interval_seconds": settings.ws_heartbeat_interval,
         },

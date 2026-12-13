@@ -19,6 +19,9 @@ def fast_websocket_heartbeat():
     original_ffmpeg_audio_codec = settings.ffmpeg_audio_codec
     original_separation_backend = settings.separation_backend
     original_sherpa_spleeter_model = settings.sherpa_spleeter_model
+    original_queue_party_mode = settings.queue_party_mode
+    # Most tests cover per-owner permissions; party-mode tests opt in explicitly.
+    settings.queue_party_mode = False
     settings.ws_heartbeat_interval = 1
     settings.ytdlp_video_codec = ""
     settings.ffmpeg_audio_codec = ""
@@ -30,6 +33,7 @@ def fast_websocket_heartbeat():
         settings.ffmpeg_audio_codec = original_ffmpeg_audio_codec
         settings.separation_backend = original_separation_backend
         settings.sherpa_spleeter_model = original_sherpa_spleeter_model
+        settings.queue_party_mode = original_queue_party_mode
 
 
 @pytest.fixture(autouse=True)

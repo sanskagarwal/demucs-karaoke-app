@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from config import settings
 from database import get_db
 from models import QueueItem, QueueItemCreate, QueueItemMoveRequest, QueueItemResponse, QueueStatus
-from routes.auth import auth_service, get_admin_user, require_admin_user
+from routes.auth import auth_service, get_admin_user, require_admin_user, require_queue_editor
 from services.lyrics_service import LyricsService
 from services.lyrics_preset_service import (
     LyricsPresetNotFoundError,
@@ -308,7 +308,7 @@ async def complete_current(
 async def skip_to_item(
     item_id: int,
     db: Session = Depends(get_db),
-    _admin=Depends(require_admin_user),
+    _editor=Depends(require_queue_editor),
 ):
     """Skip to a specific item in the queue."""
     item = db.query(QueueItem).filter(QueueItem.id == item_id).first()
@@ -341,7 +341,7 @@ async def move_item(
     item_id: int,
     payload: QueueItemMoveRequest,
     db: Session = Depends(get_db),
-    _admin=Depends(require_admin_user),
+    _editor=Depends(require_queue_editor),
 ):
     """Move an active queue item up or down within the queue order."""
     try:

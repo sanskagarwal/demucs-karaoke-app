@@ -983,8 +983,8 @@ class QueueService:
         is_admin: bool = False,
         requester_id: str | None = None,
     ) -> bool:
-        """Return whether the current viewer owns the queue item or is admin."""
-        if is_admin:
+        """Return whether the current viewer owns the queue item, is admin, or party mode is on."""
+        if is_admin or settings.queue_party_mode:
             return True
         normalized_requester_id = self._normalize_optional_metadata(requester_id)
         if normalized_requester_id is None:

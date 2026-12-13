@@ -2,6 +2,7 @@
 from fastapi import Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 
+from config import settings
 from database import get_db
 from services.auth_service import ADMIN_SESSION_COOKIE, AuthService
 
@@ -13,6 +14,13 @@ def get_admin_user(request: Request, db: Session = Depends(get_db)):
     return auth_service.get_admin_for_session(
         db, request.cookies.get(ADMIN_SESSION_COOKIE)
     )
+
+
+def require_queue_editor(request: Request, db: Session = Depends(get_db)):
+    """Require an admin session unless party mode lets every guest edit the queue."""
+    if settings.queue_party_mode:
+        return None
+    return require_admin_user(request, db)
 
 
 def require_admin_user(request: Request, db: Session = Depends(get_db)):

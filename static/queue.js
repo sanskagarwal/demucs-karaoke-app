@@ -30,6 +30,7 @@ const searchResults = document.getElementById('search-results');
 const queueList = document.getElementById('queue-list');
 const mainElement = document.querySelector('main[data-is-admin]');
 const isAdminUser = mainElement?.dataset.isAdmin === 'true';
+const canEditQueue = isAdminUser || mainElement?.dataset.canEditQueue === 'true';
 const queuePresenceList = document.getElementById('queue-presence-list');
 const queuePresenceCount = document.getElementById('queue-presence-count');
 const stageRemoteStatus = document.getElementById('stage-remote-status');
@@ -1684,7 +1685,7 @@ function renderQueueStageItem(item, movableIndexById, movableCount) {
     const canOpenMediaDetails = ['ready', 'completed'].includes(item.status) && Number.isFinite(Number(item.media_id));
     const thumbnail = escapeHtml(appUrl(item.thumbnail || '/static/karaoke-icon.png'));
     const movableIndex = movableIndexById.get(String(item.id));
-    const moveControls = isAdminUser && !isPlaying ? `
+    const moveControls = canEditQueue && !isPlaying ? `
         <div class="queue-move-controls">
             <button id="queue-move-up-${item.id}" class="queue-move-button" onclick="moveSong('${item.id}', 'up')" ${movableIndex === 0 ? 'disabled' : ''} title="${escapeHtml(t('queue.move_up'))}" aria-label="${escapeHtml(t('queue.move_up'))}"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_up</span></button>
             <button id="queue-move-down-${item.id}" class="queue-move-button" onclick="moveSong('${item.id}', 'down')" ${movableIndex === movableCount - 1 ? 'disabled' : ''} title="${escapeHtml(t('queue.move_down'))}" aria-label="${escapeHtml(t('queue.move_down'))}"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_down</span></button>

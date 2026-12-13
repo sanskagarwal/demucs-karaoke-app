@@ -10,6 +10,7 @@
     data-singer-name="{{ singer_name }}"
     data-needs-singer-name="{{ 'true' if needs_singer_name else 'false' }}"
     data-is-admin="{{ 'true' if is_admin else 'false' }}"
+    data-can-edit-queue="{{ 'true' if can_edit_queue else 'false' }}"
     data-guest-id="{{ request.cookies.get('karaoke_guest_id', '') }}"
 >
     <div class="queue-layout flex flex-col gap-4 lg:grid lg:grid-cols-[minmax(0,1.2fr)_minmax(22rem,0.88fr)] lg:items-start lg:gap-6">
@@ -326,7 +327,7 @@
                     {% endif %}
                     {% set is_playing = item.status.value == 'playing' %}
                     <article class="queue-item queue-stage-item {% if is_playing %}queue-stage-item-playing{% endif %} {% if (item.status.value in ('downloading', 'processing') and item.task_id) or (item.status.value in ('ready', 'completed') and item.media_id) %}cursor-pointer hover:border-primary/30{% endif %}" data-id="{{ item.id }}" data-media-id="{{ item.media_id }}" data-task-id="{{ item.task_id or '' }}" data-status="{{ item.status.value }}" data-processing-progress="{{ item.processing_progress if item.processing_progress is not none else '' }}" data-processing-label="{{ item.processing_label or '' }}">
-                        {% if is_admin and not is_playing %}
+                        {% if can_edit_queue and not is_playing %}
                         {% set movable_index = movable_index_by_id.get(item.id, 0) %}
                         <div class="queue-move-controls">
                             <button id="queue-move-up-{{ item.id }}" class="queue-move-button" onclick="moveSong('{{ item.id }}', 'up')" {% if movable_index == 0 %}disabled{% endif %} title="{{ t('queue.move_up') }}" aria-label="{{ t('queue.move_up') }}"><span class="material-symbols-outlined text-[16px]">keyboard_arrow_up</span></button>
