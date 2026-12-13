@@ -1658,13 +1658,6 @@
     }
 }
 
-/* Warm festive glow on the sung word (keeps the configured highlight colour). */
-.stage-media[data-stage-theme="xmas"] .stage-lyric-word--highlighted,
-.stage-media[data-stage-theme="xmas"] .stage-lyric-word::after {
-    text-shadow:
-        0 0 0.18em rgb(255 70 90 / 0.8),
-        0 0 0.55em rgb(255 190 80 / 0.45);
-}
 
 .stage-theme-btn {
     font-size: 0.9rem;
