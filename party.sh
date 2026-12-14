@@ -82,15 +82,23 @@ start() {
     print_urls
 }
 
+STOP_PIDS=()
+
 stop_pid_file() {
     local file="$RUN_DIR/$1.pid"
     if [[ -f "$file" ]]; then
-        kill "$(cat "$file")" 2>/dev/null || true
+        local pid
+        pid="$(cat "$file")"
+        if [[ -n "$pid" ]]; then
+            STOP_PIDS+=("$pid" $(pgrep -P "$pid" 2>/dev/null || true))
+            kill "$pid" 2>/dev/null || true
+        fi
         rm -f "$file"
     fi
 }
 
 stop() {
+    STOP_PIDS=()
     stop_pid_file app
     stop_pid_file demucs
     stop_pid_file caffeinate
@@ -98,7 +106,24 @@ stop() {
     # Fall back to whatever still listens on the ports (e.g. a stale run).
     for port in "$APP_PORT" "$DEMUCS_PORT"; do
         pid="$(listener_pid "$port")"
-        [[ -n "$pid" ]] && kill "$pid" 2>/dev/null || true
+        if [[ -n "$pid" ]]; then
+            STOP_PIDS+=("$pid")
+            kill "$pid" 2>/dev/null || true
+        fi
+    done
+    # Uvicorn closes its port but waits for in-flight work (e.g. a separation),
+    # so give it a moment and then force it down.
+    alive=()
+    for _ in {1..10}; do
+        alive=()
+        for pid in ${STOP_PIDS[@]+"${STOP_PIDS[@]}"}; do
+            kill -0 "$pid" 2>/dev/null && alive+=("$pid")
+        done
+        (( ${#alive[@]} == 0 )) && break
+        sleep 1
+    done
+    for pid in ${alive[@]+"${alive[@]}"}; do
+        kill -9 "$pid" 2>/dev/null || true
     done
     echo "Stopped."
 }
