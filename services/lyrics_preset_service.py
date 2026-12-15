@@ -51,7 +51,7 @@ class LyricsPresetService:
     }
     FONT_PRESETS = {"karaoke_cjk", "readable_cjk", "system_cjk", "serif_cjk", "custom"}
     CUSTOM_FONT_WEIGHTS = {300, 400, 500, 700}
-    LINE_BEHAVIORS = {"rolling", "rolling_scroll", "fixed_group"}
+    LINE_BEHAVIORS = {"two_line", "rolling", "rolling_scroll", "fixed_group"}
     ANIMATIONS = {"slide", "crop", "fade", "none"}
     POSITIONS = {"center", "bottom"}
     BACKGROUND_MEDIA_EXTENSIONS = {

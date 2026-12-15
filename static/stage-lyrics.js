@@ -6,7 +6,8 @@
  * settings so the already-large stage script stays manageable.
  */
 class StageLyricsController {
-  static STORAGE_KEY = "karaoke_stage_lyrics_settings_v2";
+  static STORAGE_KEY = "karaoke_stage_lyrics_settings_v3";
+  static PREVIOUS_STORAGE_KEY = "karaoke_stage_lyrics_settings_v2";
   static LEGACY_STORAGE_KEY = "karaoke_stage_lyrics_settings_v1";
   // Around intros, instrumental breaks and outros: show lyrics this long before the
   // next line starts, and keep them this long after the current line ends.
@@ -14,6 +15,13 @@ class StageLyricsController {
   static HOLD_SECONDS = 1.5;
   // Lines without an end time (plain LRC) count as this long.
   static UNTIMED_LINE_SECONDS = 6;
+  // Instrumental breaks at least this long show a "♪ 0:12" pill until the countdown.
+  static BREAK_MIN_SECONDS = 8;
+  static COUNTDOWN_SECONDS = 4;
+  // Lines longer than this are split into balanced chunks; shorter ones shrink to fit.
+  static SPLIT_LINE_CHARS = 60;
+  static SPLIT_TARGET_CHARS = 40;
+  static FIT_MIN_SCALE = 0.55;
   static GENERIC_FONT_FAMILIES = new Set([
     "serif",
     "sans-serif",
@@ -82,8 +90,8 @@ class StageLyricsController {
     outlineWidth: 5,
     previousLines: 1,
     nextLines: 2,
-    lineBehavior: "rolling",
-    animation: "fade",
+    lineBehavior: "two_line",
+    animation: "crop",
     backgroundMediaEnabled: true,
     backgroundMediaPath: "",
     backgroundMediaOpacityPct: 100,
@@ -152,12 +160,16 @@ class StageLyricsController {
     this.backgroundEligible = false;
     this.lineTransitionResetTimer = null;
     this.lineGhostCleanupTimer = null;
+    this.breakLabel = null;
+    this.twoLineShown = new Set();
 
     this.backgroundImage?.addEventListener("error", () => this.handleBackgroundMediaError());
     this.backgroundVideo?.addEventListener("error", () => this.handleBackgroundMediaError());
     this.applySettings();
     this.syncSettingsUi();
     this.bindSettingsUi();
+    window.addEventListener?.("resize", () => this.fitLines());
+    document.fonts?.ready?.then(() => this.fitLines());
   }
 
   hasCues() {
@@ -178,7 +190,8 @@ class StageLyricsController {
       .map((cue) => this.normalizeCue(cue))
       .filter((cue) => cue !== null)
       .sort((a, b) => a.time - b.time);
-    this.cues = this.insertCountdownCues(normalizedCues);
+    const timedCues = this.splitLongCues(this.fillMissingWords(normalizedCues));
+    this.cues = this.assignLineSlots(this.insertCountdownCues(timedCues));
     this.resetActiveState();
     if (!this.cues.length) {
       this.clear();
@@ -191,6 +204,8 @@ class StageLyricsController {
       this.lines.innerHTML = "";
     }
     this.resetActiveState();
+    this.breakLabel = null;
+    this.twoLineShown = new Set();
     this.setOverlayVisible(false);
   }
 
@@ -227,6 +242,7 @@ class StageLyricsController {
       if (this.activeCueIndex !== null) {
         this.clear();
       }
+      this.renderBreak(this.getBreakLabel(currentTime, nextIndex));
       return;
     }
     const nextWordIndex = nextIndex !== null && nextIndex >= 0
@@ -246,7 +262,70 @@ class StageLyricsController {
       this.renderWindow(currentTime);
     } else {
       this.updateRenderedWords(currentTime);
+      if (!stateUnchanged && this.settings.lineBehavior === "fixed_group") {
+        this.fitLines();
+      }
     }
+  }
+
+  getLineEnd(cue) {
+    const lastWordEnd = cue.words.length ? cue.words[cue.words.length - 1].end : null;
+    return cue.end ?? lastWordEnd ?? cue.time + StageLyricsController.UNTIMED_LINE_SECONDS;
+  }
+
+  findNextLyricIndex(afterIndex) {
+    for (let index = afterIndex + 1; index < this.cues.length; index += 1) {
+      if (!this.cues[index].countdown) {
+        return index;
+      }
+    }
+    return null;
+  }
+
+  getBreakLabel(currentTime, activeIndex) {
+    const nextIndex = this.findNextLyricIndex(activeIndex);
+    if (nextIndex === null) {
+      return null;
+    }
+    const nextStart = this.cues[nextIndex].time;
+    const gapStart = activeIndex >= 0 ? this.getLineEnd(this.cues[activeIndex]) : 0;
+    const remaining = nextStart - currentTime;
+    if (nextStart - gapStart < StageLyricsController.BREAK_MIN_SECONDS
+      || remaining <= StageLyricsController.COUNTDOWN_SECONDS) {
+      return null;
+    }
+    const seconds = Math.ceil(remaining);
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+
+  renderBreak(label) {
+    if (label === this.breakLabel || !this.lines) {
+      return;
+    }
+    const hadLabel = this.breakLabel !== null;
+    this.breakLabel = label;
+    if (label === null) {
+      if (hadLabel) {
+        this.lines.innerHTML = "";
+        this.setOverlayVisible(false);
+      }
+      return;
+    }
+    let pill = this.lines.querySelector(".stage-lyrics-break");
+    if (!pill) {
+      this.lines.innerHTML = "";
+      pill = document.createElement("div");
+      pill.className = "stage-lyrics-break";
+      const note = document.createElement("span");
+      note.className = "stage-lyrics-break-note";
+      note.textContent = "\u266A";
+      const time = document.createElement("span");
+      time.className = "stage-lyrics-break-time";
+      pill.append(note, time);
+      this.lines.appendChild(pill);
+    }
+    pill.querySelector(".stage-lyrics-break-time").textContent = label;
+    this.setOverlayVisible(true);
   }
 
   normalizeCue(rawCue) {
@@ -320,9 +399,7 @@ class StageLyricsController {
       return true;
     }
     const cue = this.cues[activeIndex];
-    const lastWordEnd = cue.words.length ? cue.words[cue.words.length - 1].end : null;
-    const end = cue.end ?? lastWordEnd ?? cue.time + StageLyricsController.UNTIMED_LINE_SECONDS;
-    return currentTime > end + StageLyricsController.HOLD_SECONDS;
+    return currentTime > this.getLineEnd(cue) + StageLyricsController.HOLD_SECONDS;
   }
 
   findActiveCueIndex(currentTime) {
@@ -375,6 +452,9 @@ class StageLyricsController {
   }
 
   shouldRenderWindowForCue(nextIndex) {
+    if (this.settings.lineBehavior === "two_line") {
+      return this.visibleCueStart === null || nextIndex !== this.activeCueIndex;
+    }
     if (!this.isCurrentCueRendered(nextIndex)) {
       return true;
     }
@@ -425,6 +505,12 @@ class StageLyricsController {
       return;
     }
 
+    this.breakLabel = null;
+    if (this.settings.lineBehavior === "two_line") {
+      this.renderTwoLineWindow(currentTime);
+      return;
+    }
+
     const { start, end } = this.getWindowBounds();
     const transitionPlan = this.buildLineTransitionPlan(start, end);
     this.visibleCueStart = start;
@@ -436,8 +522,110 @@ class StageLyricsController {
     }
 
     this.updateRenderedWords(currentTime);
-    this.applyLineTransitionPlan(transitionPlan);
     this.setOverlayVisible(end > start);
+    this.fitLines();
+    this.applyLineTransitionPlan(transitionPlan);
+  }
+
+  /**
+   * Classic karaoke layout: two fixed slots that alternate. The line being sung
+   * keeps its slot while the other slot already shows the next line, so the eye
+   * never has to chase scrolling text.
+   */
+  getTwoLineLayout() {
+    const active = this.activeCueIndex;
+    if (typeof active !== "number") {
+      return null;
+    }
+    const activeCue = active >= 0 ? this.cues[active] : null;
+    const currentIndex = activeCue && !activeCue.countdown ? active : this.findNextLyricIndex(active);
+    if (currentIndex === null) {
+      return null;
+    }
+    const following = this.cues[currentIndex + 1];
+    const nextIndex = following && !following.countdown ? currentIndex + 1 : null;
+    const slots = [null, null];
+    slots[this.cues[currentIndex].slot] = currentIndex;
+    if (nextIndex !== null) {
+      slots[this.cues[nextIndex].slot] = nextIndex;
+    }
+    return {
+      slots,
+      countdownIndex: activeCue?.countdown ? active : null,
+    };
+  }
+
+  renderTwoLineWindow(currentTime) {
+    this.clearLineTransitionArtifacts();
+    const layout = this.getTwoLineLayout();
+    this.lines.innerHTML = "";
+    if (!layout) {
+      this.visibleCueStart = null;
+      this.visibleCueEnd = null;
+      this.twoLineShown = new Set();
+      this.setOverlayVisible(false);
+      return;
+    }
+
+    const shown = new Set();
+    layout.slots.forEach((cueIndex) => {
+      if (cueIndex === null) {
+        const placeholder = document.createElement("p");
+        placeholder.className = "stage-lyric-line stage-lyric-line--placeholder";
+        placeholder.setAttribute("aria-hidden", "true");
+        placeholder.textContent = "\u00A0";
+        this.lines.appendChild(placeholder);
+        return;
+      }
+      const line = this.renderLine(this.cues[cueIndex], cueIndex);
+      if (!this.twoLineShown.has(cueIndex) && !this.reducedMotion) {
+        line.classList.add("stage-lyric-line--enter");
+      }
+      shown.add(cueIndex);
+      this.lines.appendChild(line);
+    });
+    if (layout.countdownIndex !== null) {
+      const countdown = this.renderLine(this.cues[layout.countdownIndex], layout.countdownIndex);
+      countdown.classList.add("stage-lyric-line--countdown-float");
+      this.lines.appendChild(countdown);
+    }
+
+    const indexes = [...shown, layout.countdownIndex].filter((index) => index !== null);
+    this.twoLineShown = shown;
+    this.visibleCueStart = Math.min(...indexes);
+    this.visibleCueEnd = Math.max(...indexes) + 1;
+    this.updateRenderedWords(currentTime);
+    this.setOverlayVisible(true);
+    this.fitLines();
+  }
+
+  /** Shrink long lines so they stay on one row; wrap (balanced) only when tiny. */
+  fitLines() {
+    if (!this.lines) {
+      return;
+    }
+    this.lines.querySelectorAll(".stage-lyric-line").forEach((line) => {
+      if (line.classList.contains("stage-lyric-line--countdown")
+        || line.classList.contains("stage-lyric-line--placeholder")
+        || line.classList.contains("stage-lyric-line--ghost")) {
+        return;
+      }
+      line.style.setProperty("--stage-lyric-fit", "1");
+      line.classList.remove("stage-lyric-line--wrap");
+      const available = line.clientWidth;
+      const needed = line.scrollWidth;
+      if (!available || needed <= available + 1) {
+        line.style.removeProperty("--stage-lyric-fit");
+        return;
+      }
+      const fit = (available / needed) * 0.98;
+      if (fit < StageLyricsController.FIT_MIN_SCALE) {
+        line.style.setProperty("--stage-lyric-fit", String(StageLyricsController.FIT_MIN_SCALE));
+        line.classList.add("stage-lyric-line--wrap");
+        return;
+      }
+      line.style.setProperty("--stage-lyric-fit", fit.toFixed(3));
+    });
   }
 
   buildLineTransitionPlan(nextStart, nextEnd) {
@@ -614,18 +802,121 @@ class StageLyricsController {
       return line;
     }
 
+    const asideWords = isCountdown ? new Set() : this.findAsideWordIndexes(cue.words);
     cue.words.forEach((word, wordIndex) => {
       if (wordIndex > 0 && !isCountdown) {
         line.appendChild(document.createTextNode(" "));
       }
       const span = document.createElement("span");
-      span.className = "stage-lyric-word";
+      span.className = asideWords.has(wordIndex) ? "stage-lyric-word stage-lyric-word--aside" : "stage-lyric-word";
       span.dataset.wordIndex = String(wordIndex);
       span.dataset.word = word.word;
       span.textContent = word.word;
       line.appendChild(span);
     });
     return line;
+  }
+
+  /** Backing vocals / ad-libs written in (round) or [square] brackets. */
+  findAsideWordIndexes(words) {
+    const aside = new Set();
+    let openIndex = null;
+    words.forEach((word, index) => {
+      const text = word.word;
+      if (openIndex === null && /^[([]/.test(text)) {
+        openIndex = index;
+      }
+      if (openIndex !== null && /[)\]][^\w]*$/.test(text)) {
+        for (let marked = openIndex; marked <= index; marked += 1) {
+          aside.add(marked);
+        }
+        openIndex = null;
+      }
+    });
+    // Never shrink a whole line: that's a lyric, not an aside.
+    return aside.size === words.length ? new Set() : aside;
+  }
+
+  /**
+   * Lines without word timings get an even, length-weighted sweep so every line
+   * fills smoothly. Plain LRC has no line end, so assume a natural singing pace
+   * instead of stretching until the next line.
+   */
+  fillMissingWords(cues) {
+    return cues.map((cue, index) => {
+      if (cue.words.length || cue.countdown) {
+        return cue;
+      }
+      const tokens = cue.text.split(/\s+/).filter(Boolean);
+      const nextTime = cues[index + 1]?.time ?? cue.time + StageLyricsController.UNTIMED_LINE_SECONDS;
+      const available = Math.max(0.5, (cue.end ?? nextTime) - cue.time);
+      const duration = cue.end !== null
+        ? available
+        : Math.min(available * 0.9, Math.max(1.5, cue.text.length / 7));
+      const totalWeight = tokens.reduce((sum, token) => sum + token.length + 1, 0);
+      let cursor = cue.time;
+      const words = tokens.map((token) => {
+        const start = cursor;
+        cursor += (duration * (token.length + 1)) / totalWeight;
+        return { word: token, start: this.roundTime(start), end: this.roundTime(cursor) };
+      });
+      return { ...cue, end: cue.end ?? this.roundTime(cue.time + duration), words };
+    });
+  }
+
+  /** Split runaway lines (whole verses in one cue) into balanced, timed chunks. */
+  splitLongCues(cues) {
+    const result = [];
+    cues.forEach((cue) => {
+      if (cue.countdown || cue.text.length <= StageLyricsController.SPLIT_LINE_CHARS || cue.words.length < 2) {
+        result.push(cue);
+        return;
+      }
+      const chunkCount = Math.ceil(cue.text.length / StageLyricsController.SPLIT_TARGET_CHARS);
+      const target = cue.text.length / chunkCount;
+      const chunks = [];
+      let current = [];
+      let length = 0;
+      cue.words.forEach((word) => {
+        const extra = (current.length ? 1 : 0) + word.word.length;
+        if (current.length && length + extra / 2 > target && chunks.length < chunkCount - 1) {
+          chunks.push(current);
+          current = [];
+          length = 0;
+        }
+        length += (current.length ? 1 : 0) + word.word.length;
+        current.push(word);
+      });
+      if (current.length) {
+        chunks.push(current);
+      }
+      chunks.forEach((words, chunkIndex) => {
+        const isFirst = chunkIndex === 0;
+        const isLast = chunkIndex === chunks.length - 1;
+        result.push({
+          time: isFirst ? cue.time : words[0].start,
+          end: isLast ? cue.end : words[words.length - 1].end,
+          text: words.map((word) => word.word).join(" "),
+          words,
+          countdown: false,
+        });
+      });
+    });
+    return result;
+  }
+
+  /** Alternate top/bottom slots; restart on top after every break. */
+  assignLineSlots(cues) {
+    let ordinal = 0;
+    return cues.map((cue) => {
+      if (cue.countdown) {
+        ordinal = 0;
+        return cue;
+      }
+      const slot = ordinal % 2;
+      ordinal += 1;
+      return { ...cue, slot };
+    });
   }
 
   updateRenderedWords(currentTime = this.currentTime ?? 0) {
@@ -752,12 +1043,18 @@ class StageLyricsController {
     try {
       const stored = window.localStorage?.getItem(StageLyricsController.STORAGE_KEY);
       if (!stored) {
-        // v2 made lyrics smaller and moved them to the bottom; keep the rest of v1.
-        const legacy = window.localStorage?.getItem(StageLyricsController.LEGACY_STORAGE_KEY);
-        if (!legacy) {
+        // v3 switched to the two-line layout with a smooth sweep; v2 made lyrics
+        // smaller and moved them to the bottom. Keep everything else.
+        const previous = window.localStorage?.getItem(StageLyricsController.PREVIOUS_STORAGE_KEY);
+        const legacy = previous ? null : window.localStorage?.getItem(StageLyricsController.LEGACY_STORAGE_KEY);
+        if (!previous && !legacy) {
           return { ...StageLyricsController.DEFAULT_SETTINGS };
         }
-        const { sizeVw: _size, position: _position, ...rest } = JSON.parse(legacy);
+        const { lineBehavior: _lines, animation: _animation, ...rest } = JSON.parse(previous || legacy);
+        if (legacy) {
+          delete rest.sizeVw;
+          delete rest.position;
+        }
         return this.normalizeSettings({ ...StageLyricsController.DEFAULT_SETTINGS, ...rest });
       }
       return this.normalizeSettings({
@@ -790,7 +1087,7 @@ class StageLyricsController {
       outlineWidth: Math.round(this.clampNumber(settings.outlineWidth, 2, 14, StageLyricsController.DEFAULT_SETTINGS.outlineWidth)),
       previousLines: Math.round(this.clampNumber(settings.previousLines, 0, 3, StageLyricsController.DEFAULT_SETTINGS.previousLines)),
       nextLines: Math.round(this.clampNumber(settings.nextLines, 0, 3, StageLyricsController.DEFAULT_SETTINGS.nextLines)),
-      lineBehavior: ["rolling", "rolling_scroll", "fixed_group"].includes(settings.lineBehavior)
+      lineBehavior: ["two_line", "rolling", "rolling_scroll", "fixed_group"].includes(settings.lineBehavior)
         ? settings.lineBehavior
         : StageLyricsController.DEFAULT_SETTINGS.lineBehavior,
       animation: ["slide", "crop", "fade", "none"].includes(settings.animation)
@@ -908,6 +1205,7 @@ class StageLyricsController {
     this.overlay.style.setProperty("--stage-lyrics-backdrop-opacity", `${this.settings.backdropOpacityPct / 100}`);
     this.overlay.classList.toggle("stage-lyrics-overlay--bottom", this.settings.position === "bottom");
     this.overlay.dataset.animation = this.reducedMotion ? "none" : this.settings.animation;
+    this.overlay.dataset.lineBehavior = this.settings.lineBehavior;
     this.applyBackgroundSettings();
     void this.ensureFontStackLoaded(fontFamily);
     this.renderWindow();

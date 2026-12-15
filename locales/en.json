@@ -1055,5 +1055,6 @@
   "host.party_reset": "Party reset — fresh start!",
   "stage.reaction_summary": "{count} reactions",
   "queue.song_position": "Song position",
-  "queue.skip_to_lyrics": "Skip to lyrics"
+  "queue.skip_to_lyrics": "Skip to lyrics",
+  "stage.lyrics_line_behavior_two_line": "Classic two-line"
 }
