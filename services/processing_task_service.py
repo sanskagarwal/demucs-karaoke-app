@@ -1150,6 +1150,8 @@ class TaskExecutionCoordinator:
         self._fetching_task_ids: set[int] = set()
         self._lock = threading.Lock()
         self._executor: ThreadPoolExecutor | None = None
+        # Songs whose files are already prepared only need a quick check; they must not wait behind GPU work.
+        self._instant_executor: ThreadPoolExecutor | None = None
 
     def _ensure_executor_locked(self) -> ThreadPoolExecutor:
         if self._executor is None:
@@ -1161,10 +1163,20 @@ class TaskExecutionCoordinator:
 
     def start(self, task_id: int):
         """Queue the task; a free worker runs whichever waiting task is highest in the stage queue."""
+        instant = self._is_instant_task(task_id)
         with self._lock:
             if task_id in self._active_task_ids:
                 return
             self._active_task_ids.add(task_id)
+            if instant:
+                self._task_contexts[task_id] = {"cancel_event": threading.Event()}
+                if self._instant_executor is None:
+                    self._instant_executor = ThreadPoolExecutor(
+                        max_workers=2,
+                        thread_name_prefix="processing-instant",
+                    )
+                self._instant_executor.submit(self._run_task, task_id)
+                return
             self._waiting_task_ids.add(task_id)
             self._task_contexts[task_id] = {"cancel_event": threading.Event()}
             executor = self._ensure_executor_locked()
@@ -1178,6 +1190,31 @@ class TaskExecutionCoordinator:
         if must_wait:
             # Workers are busy (GPU-bound); fetch the next song's files in the meantime.
             threading.Thread(target=self._prefetch_quietly, name="prefetch-next", daemon=True).start()
+
+    @staticmethod
+    def _is_instant_task(task_id: int) -> bool:
+        """True for a queued song whose media (and karaoke stems + lyrics, if asked) already exist."""
+        from services.karaoke_service import KaraokeService
+
+        db = SessionLocal()
+        try:
+            task = db.get(ProcessingTask, task_id)
+            if task is None or task.task_type != "queue_prepare" or not task.target_queue_item_id:
+                return False
+            item = db.get(QueueItem, task.target_queue_item_id)
+            if item is None or KaraokeService._existing_media_file(item) is None:
+                return False
+            if not item.requested_karaoke:
+                return True
+            return (
+                KaraokeService._existing_local_file(item.media.vocals_path) is not None
+                and not KaraokeService._media_needs_auto_lyrics(item.media)
+            )
+        except Exception:
+            logger.exception("Could not check whether task_id=%s is instant", task_id)
+            return False
+        finally:
+            db.close()
 
     def _prefetch_quietly(self) -> None:
         try:
@@ -1328,14 +1365,16 @@ class TaskExecutionCoordinator:
         with self._lock:
             contexts = list(self._task_contexts.values())
             self._waiting_task_ids.clear()
-            executor = self._executor
+            executors = [self._executor, self._instant_executor]
             self._executor = None
+            self._instant_executor = None
         for context in contexts:
             cancel_event = context.get("cancel_event")
             if isinstance(cancel_event, threading.Event):
                 cancel_event.set()
-        if executor is not None:
-            executor.shutdown(wait=wait, cancel_futures=True)
+        for executor in executors:
+            if executor is not None:
+                executor.shutdown(wait=wait, cancel_futures=True)
 
 
 processing_task_service = ProcessingTaskService()

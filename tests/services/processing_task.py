@@ -1647,3 +1647,61 @@ def test_coordinator_prefetches_once_running_tasks_have_their_media(monkeypatch)
     assert calls == []
     coordinator.mark_downloads_done(2)
     assert calls == ["prefetch"]
+
+
+def test_task_execution_coordinator_runs_ready_songs_without_waiting_for_busy_worker(db_session, monkeypatch, tmp_path):
+    """A library song that is already prepared must not wait behind a song being separated."""
+    import services.processing_task_service as processing_module
+    from services.karaoke_service import KaraokeService
+    from services.processing_task_service import TaskExecutionCoordinator
+
+    monkeypatch.setattr(processing_module, "SessionLocal", TestingSessionLocal)
+    video = tmp_path / "ready.mp4"
+    vocals = tmp_path / "ready_vocals.mp3"
+    video.write_bytes(b"x")
+    vocals.write_bytes(b"x")
+    files = {"/media/ready.mp4": video, "/media/ready_vocals.mp3": vocals}
+    monkeypatch.setattr(KaraokeService, "_existing_local_file", staticmethod(lambda url: files.get(url)))
+    monkeypatch.setattr(KaraokeService, "_media_needs_auto_lyrics", staticmethod(lambda media: False))
+
+    ready_media = MediaItem(
+        title="Ready", file_stem="ready", media_path="/media/ready.mp4",
+        vocals_path="/media/ready_vocals.mp3", missing=False,
+    )
+    new_media = MediaItem(title="New", file_stem="new", media_path="/media/new.mp4", missing=False)
+    db_session.add_all([ready_media, new_media])
+    db_session.commit()
+    task_ids = []
+    for media in (new_media, ready_media):
+        item = QueueItem(media_id=media.id, position=len(task_ids) + 1, requested_karaoke=True,
+                         status=QueueStatus.PENDING.value)
+        db_session.add(item)
+        db_session.commit()
+        task = ProcessingTask(task_type="queue_prepare", source_kind="youtube", target_queue_item_id=item.id,
+                              status=ProcessingTaskStatus.PENDING.value, stage="queued")
+        db_session.add(task)
+        db_session.commit()
+        task_ids.append(task.id)
+    busy_id, ready_id = task_ids
+
+    coordinator = TaskExecutionCoordinator(max_workers=1)
+    release = threading.Event()
+    busy_started = threading.Event()
+    ready_ran = threading.Event()
+
+    def fake_run(task_id):
+        if task_id == busy_id:
+            busy_started.set()
+            release.wait(timeout=2)
+        else:
+            ready_ran.set()
+
+    monkeypatch.setattr(coordinator, "_run_task", fake_run)
+    try:
+        coordinator.start(busy_id)
+        assert busy_started.wait(timeout=1)
+        coordinator.start(ready_id)
+        assert ready_ran.wait(timeout=1)
+    finally:
+        release.set()
+        coordinator.shutdown(wait=True)
