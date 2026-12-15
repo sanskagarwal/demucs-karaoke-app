@@ -136,7 +136,13 @@ let stageRemoteVocalsLastVolume = stageRemoteVocalsVolume > 0 ? stageRemoteVocal
 let stageRemoteVocalsAvailable = false;
 let stageRemoteCurrentTime = null;
 // Now-playing progress: last stage clock report, extrapolated locally between reports.
-const nowProgressClock = { time: 0, at: 0, paused: true, duration: null };
+const nowProgressClock = { time: 0, at: 0, paused: true, duration: null, lyricsStart: null };
+// Only offer "Skip to lyrics" when the intro still has this many seconds left.
+const SKIP_TO_LYRICS_MIN_GAP_SECONDS = 10;
+// Land a little before the first line so the singer gets the stage countdown.
+const SKIP_TO_LYRICS_LEAD_SECONDS = 3;
+const NOW_PROGRESS_KEY_STEP_SECONDS = 5;
+let nowProgressScrub = null;
 let stageRemoteStageDisplays = [];
 let stageRemoteLyricsPresets = [];
 let stageRemoteLyricsSettingsOpen = false;
@@ -1450,8 +1456,7 @@ function renderQueueStageItem(item, layout) {
     const isMine = isMyQueueItem(item);
     const lyricsLinkHtml = isPlaying ? `
                 <a href="${escapeHtml(appUrl('/queue/lyrics'))}" class="mt-2 inline-flex min-h-10 items-center gap-1 rounded-full bg-primary/15 px-3 text-xs font-bold text-primary transition-all active:scale-95"><span class="material-symbols-outlined text-base">lyrics</span>${escapeHtml(t('queue.lyrics_on_phone'))}</a>` : '';
-    const progressHtml = isPlaying ? `
-                <div class="queue-now-progress" aria-hidden="true"><div class="queue-now-progress-track"><div class="queue-now-progress-fill"></div></div><span class="queue-now-progress-time"></span></div>` : '';
+    const progressHtml = isPlaying ? renderNowProgressHtml() : '';
     const isTappable = getQueueItemActions(item, layout).length > 0;
     return `
         <article class="queue-item queue-stage-item ${isPlaying ? 'queue-stage-item-playing' : ''} ${isMine ? 'is-mine' : ''} ${isFailed ? 'opacity-70' : ''} ${isTappable ? 'cursor-pointer' : ''}" data-id="${item.id}" data-media-id="${item.media_id ?? ''}" data-task-id="${item.task_id ?? ''}" data-status="${item.status}" data-draggable="${canReorder ? 'true' : 'false'}" data-processing-progress="${item.processing_progress ?? ''}" data-processing-label="${escapeHtml(item.processing_label || '')}">
@@ -1592,7 +1597,7 @@ function handleQueueItemCardClick(event) {
     if (!queueItem || !queueList.contains(queueItem)) {
         return;
     }
-    if (event.target.closest('button, a, input, select, textarea, label, [role="button"]')) {
+    if (event.target.closest('button, a, input, select, textarea, label, [role="button"], [role="slider"]')) {
         return;
     }
     const item = currentQueueState.find((candidate) => String(candidate.id) === queueItem.dataset.id);
@@ -3057,9 +3062,17 @@ function syncStageVocalsAvailability(queue) {
         stageRemoteLyricsOffsetMs = Number(playingItem?.lyrics_offset_ms) || 0;
     }
     stageRemoteLyricsAuto = Boolean(playingItem?.lyrics_auto);
-    stageRemotePlayingItemId = playingItem?.id ?? null;
+    const nextPlayingItemId = playingItem?.id ?? null;
+    if (nextPlayingItemId !== stageRemotePlayingItemId) {
+        // Drop the previous song's clock until the stage reports the new one.
+        nowProgressClock.duration = null;
+        nowProgressClock.lyricsStart = null;
+        nowProgressScrub = null;
+    }
+    stageRemotePlayingItemId = nextPlayingItemId;
     stageRemoteLyricsHidden = Boolean(playingItem?.lyrics_hidden);
     updateReactionBar();
+    updateNowProgressUi();
     stageRemoteVocalsAvailable = Boolean(playingItem && playingItem.vocals_path);
     if (!stageRemoteVocalsAvailable) {
         stageRemoteVocalsEnabled = false;
@@ -3237,6 +3250,29 @@ function sendStageSeekRelative(offsetSeconds) {
     if (!sent) {
         alert(t('queue.stage_offline'));
     }
+}
+
+function sendStageSeekTo(seekTime) {
+    if (!queueWebSocket) return false;
+    if (!canSendStageControl()) return false;
+    const sent = queueWebSocket.send({
+        type: 'stage_command',
+        data: {
+            command: 'seek',
+            source: 'queue',
+            seek_time: Math.max(0, seekTime),
+            is_paused: stageRemotePaused,
+        },
+        timestamp: Date.now(),
+    });
+    if (!sent) {
+        alert(t('queue.stage_offline'));
+        return false;
+    }
+    nowProgressClock.time = Math.max(0, seekTime);
+    nowProgressClock.at = performance.now();
+    updateNowProgressUi();
+    return true;
 }
 
 const STAGE_REMOTE_SEEK_STEP_SECONDS = 20;
@@ -3705,25 +3741,154 @@ function setNowProgressClock(detail) {
     if ('duration' in detail) {
         nowProgressClock.duration = Number.isFinite(detail.duration) && detail.duration > 0 ? detail.duration : null;
     }
+    if ('lyrics_start' in detail) {
+        nowProgressClock.lyricsStart = Number.isFinite(detail.lyrics_start) && detail.lyrics_start >= 0 ? detail.lyrics_start : null;
+    }
     updateNowProgressUi();
 }
 
-function updateNowProgressUi() {
-    const element = document.querySelector('.queue-now-progress');
-    if (!element) {
-        return;
-    }
+
+function renderNowProgressHtml() {
+    return `
+                <div class="queue-now-progress" hidden>
+                    <div class="queue-now-progress-track" role="slider" tabindex="0" aria-label="${escapeHtml(t('queue.song_position'))}" aria-valuemin="0">
+                        <div class="queue-now-progress-rail"><div class="queue-now-progress-fill"></div></div>
+                        <div class="queue-now-progress-thumb"></div>
+                    </div>
+                    <span class="queue-now-progress-time"></span>
+                </div>
+                <button type="button" class="queue-skip-lyrics" hidden><span class="material-symbols-outlined text-base">skip_next</span>${escapeHtml(t('queue.skip_to_lyrics'))}</button>`;
+}
+
+function nowProgressPosition() {
     const { duration } = nowProgressClock;
     if (!duration) {
-        element.hidden = true;
-        return;
+        return 0;
+    }
+    if (nowProgressScrub) {
+        return nowProgressScrub.fraction * duration;
     }
     const tempo = Number.isFinite(stageRemoteTempo) && stageRemoteTempo > 0 ? stageRemoteTempo : 1;
     const elapsed = nowProgressClock.paused ? 0 : (performance.now() - nowProgressClock.at) / 1000 * tempo;
-    const position = Math.min(duration, nowProgressClock.time + elapsed);
-    element.hidden = false;
-    element.querySelector('.queue-now-progress-fill').style.width = `${(position / duration) * 100}%`;
-    element.querySelector('.queue-now-progress-time').textContent = `${formatClock(position)} / ${formatClock(duration)}`;
+    return Math.min(duration, nowProgressClock.time + elapsed);
+}
+
+function scrubFractionFor(event, track) {
+    const rect = track.getBoundingClientRect();
+    if (!rect.width) {
+        return nowProgressScrub?.fraction ?? 0;
+    }
+    return Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width));
+}
+
+function currentScrubTrack() {
+    if (nowProgressScrub?.track?.isConnected) {
+        return nowProgressScrub.track;
+    }
+    // The queue row re-renders on updates; find its replacement in the same panel.
+    const scope = nowProgressScrub?.inRemote ? '#queue-remote' : '#queue-list';
+    return document.querySelector(`${scope} .queue-now-progress-track`);
+}
+
+document.addEventListener('pointerdown', (event) => {
+    const track = event.target.closest?.('.queue-now-progress-track');
+    if (!track || !nowProgressClock.duration || event.button > 0) {
+        return;
+    }
+    if (!canSendStageControl()) {
+        return;
+    }
+    event.preventDefault();
+    nowProgressScrub = {
+        pointerId: event.pointerId,
+        track,
+        inRemote: Boolean(track.closest('#queue-remote')),
+        fraction: scrubFractionFor(event, track),
+    };
+    updateNowProgressUi();
+});
+
+window.addEventListener('pointermove', (event) => {
+    if (!nowProgressScrub || event.pointerId !== nowProgressScrub.pointerId) {
+        return;
+    }
+    const track = currentScrubTrack();
+    if (track) {
+        nowProgressScrub.track = track;
+        nowProgressScrub.fraction = scrubFractionFor(event, track);
+        updateNowProgressUi();
+    }
+});
+
+window.addEventListener('pointerup', (event) => {
+    if (!nowProgressScrub || event.pointerId !== nowProgressScrub.pointerId) {
+        return;
+    }
+    const seekTime = nowProgressScrub.fraction * (nowProgressClock.duration || 0);
+    nowProgressScrub = null;
+    sendStageSeekTo(seekTime);
+    updateNowProgressUi();
+});
+
+window.addEventListener('pointercancel', (event) => {
+    if (nowProgressScrub && event.pointerId === nowProgressScrub.pointerId) {
+        nowProgressScrub = null;
+        updateNowProgressUi();
+    }
+});
+
+document.addEventListener('keydown', (event) => {
+    const track = event.target.closest?.('.queue-now-progress-track');
+    if (!track || !nowProgressClock.duration) {
+        return;
+    }
+    const step = event.key === 'ArrowRight' ? NOW_PROGRESS_KEY_STEP_SECONDS : event.key === 'ArrowLeft' ? -NOW_PROGRESS_KEY_STEP_SECONDS : 0;
+    if (!step) {
+        return;
+    }
+    event.preventDefault();
+    sendStageSeekTo(Math.min(nowProgressClock.duration, nowProgressPosition() + step));
+});
+
+document.addEventListener('click', (event) => {
+    const button = event.target.closest?.('.queue-skip-lyrics');
+    if (!button || nowProgressClock.lyricsStart === null) {
+        return;
+    }
+    sendStageSeekTo(nowProgressClock.lyricsStart - SKIP_TO_LYRICS_LEAD_SECONDS);
+});
+
+function updateNowProgressUi() {
+    const remoteSlot = document.getElementById('remote-now-progress');
+    if (remoteSlot && !remoteSlot.childElementCount) {
+        remoteSlot.innerHTML = renderNowProgressHtml();
+    }
+    const { duration, lyricsStart } = nowProgressClock;
+    const visible = Boolean(duration) && stageRemoteHasPlayingItem;
+    const position = nowProgressPosition();
+    const percent = visible ? `${(position / duration) * 100}%` : '0%';
+    const label = visible ? `${formatClock(position)} / ${formatClock(duration)}` : '';
+    document.querySelectorAll('.queue-now-progress').forEach((element) => {
+        element.hidden = !visible;
+        element.classList.toggle('is-scrubbing', Boolean(nowProgressScrub));
+        if (!visible) {
+            return;
+        }
+        element.querySelector('.queue-now-progress-fill').style.width = percent;
+        element.querySelector('.queue-now-progress-thumb').style.left = percent;
+        element.querySelector('.queue-now-progress-time').textContent = label;
+        const track = element.querySelector('.queue-now-progress-track');
+        track.setAttribute('aria-valuemax', String(Math.round(duration)));
+        track.setAttribute('aria-valuenow', String(Math.round(position)));
+        track.setAttribute('aria-valuetext', label);
+    });
+    const showSkip = visible
+        && !nowProgressScrub
+        && lyricsStart !== null
+        && lyricsStart - position > SKIP_TO_LYRICS_MIN_GAP_SECONDS;
+    document.querySelectorAll('.queue-skip-lyrics').forEach((button) => {
+        button.hidden = !showSkip;
+    });
 }
 
 window.setInterval(() => {

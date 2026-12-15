@@ -22,6 +22,8 @@ REACTION_RATE_LIMIT = 6
 REACTION_RATE_WINDOW_SECONDS = 3.0
 
 
+_UNSET = object()
+
 class ConnectionManager:
     """Manages WebSocket connections, queue events, and live queue presence."""
 
@@ -47,6 +49,8 @@ class ConnectionManager:
             "lyrics_offset_media_id": None,
             "xmas_theme": True,
             "duration": None,
+            # Media time when the first lyric line starts (offset applied), reported by the stage.
+            "lyrics_start": None,
         }
         # Monotonic time of the last stage clock report, for phone progress estimates.
         self._stage_clock_at = time.monotonic()
@@ -712,6 +716,7 @@ class ConnectionManager:
                     "lyrics_offset_media_id": state["lyrics_offset_media_id"],
                     "xmas_theme": state.get("xmas_theme", True),
                     "duration": state.get("duration"),
+                    "lyrics_start": state.get("lyrics_start"),
                     "estimated_time": self.estimate_stage_time(),
                     "source": source,
                 },
@@ -761,6 +766,7 @@ class ConnectionManager:
                     "estimated_time": state["current_time"],
                     "is_paused": state["is_paused"],
                     "duration": state.get("duration"),
+                    "lyrics_start": state.get("lyrics_start"),
                     "source": source,
                 },
                 "timestamp": self._timestamp(),
@@ -791,10 +797,20 @@ class ConnectionManager:
         is_paused: bool | None = None,
         broadcast_state: bool = False,
         duration: float | None = None,
+        lyrics_start: float | None | object = _UNSET,
     ):
         """Set the current playback timestamp and broadcast clock or full state."""
         expected = self.estimate_stage_time()
         was_paused = self._stage_state["is_paused"]
+        lyrics_start_changed = False
+        if lyrics_start is not _UNSET:
+            normalized = (
+                float(lyrics_start)
+                if isinstance(lyrics_start, (int, float)) and math.isfinite(lyrics_start) and lyrics_start >= 0
+                else None
+            )
+            lyrics_start_changed = normalized != self._stage_state.get("lyrics_start")
+            self._stage_state["lyrics_start"] = normalized
         self._stage_state["current_time"] = max(0.0, float(current_time))
         self._stage_clock_at = time.monotonic()
         if isinstance(is_paused, bool):
@@ -807,7 +823,7 @@ class ConnectionManager:
         else:
             jumped = abs(self._stage_state["current_time"] - expected) > 2.5
             await self._maybe_send_queue_progress(
-                force=jumped or was_paused != self._stage_state["is_paused"],
+                force=jumped or lyrics_start_changed or was_paused != self._stage_state["is_paused"],
                 source=source,
             )
         if broadcast_state:
@@ -866,6 +882,7 @@ class ConnectionManager:
         self._stage_state["is_paused"] = False
         self._stage_state["current_time"] = 0.0
         self._stage_state["duration"] = None
+        self._stage_state["lyrics_start"] = None
         self._stage_clock_at = time.monotonic()
         # Key and tempo are chosen per song, so each new item starts at the original.
         self._stage_state["pitch_semitones"] = 0

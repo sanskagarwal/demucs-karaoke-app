@@ -1373,6 +1373,40 @@ def test_stage_clock_sends_phones_throttled_progress_with_duration():
     assert all(m["data"]["duration"] == 200.0 for m in phone_messages)
 
 
+def test_stage_lyrics_start_reaches_phones_and_clears_on_song_reset():
+    """Phones learn when lyrics begin (for "Skip to lyrics") as soon as the stage reports it."""
+    from services.websocket_manager import ConnectionManager
+
+    class FakeSocket:
+        def __init__(self):
+            self.messages = []
+
+        async def send_json(self, message):
+            self.messages.append(message)
+
+    async def scenario():
+        manager = ConnectionManager()
+        phone = FakeSocket()
+        manager.active_connections = [phone]
+        manager._connection_context = {phone: {"role": "queue"}}
+
+        await manager.set_stage_current_time(1.0, source="stage", is_paused=False, duration=200.0, lyrics_start=None)
+        # Lyrics finished loading a moment later: sent at once despite the 5 s throttle.
+        await manager.set_stage_current_time(1.5, source="stage", is_paused=False, duration=200.0, lyrics_start=24.5)
+        # Clock updates without the field keep the known value.
+        await manager.set_stage_current_time(2.0, source="stage", is_paused=False)
+        kept = manager.get_stage_state()["lyrics_start"]
+        await manager.reset_stage_state(source="test")
+        return phone.messages, kept, manager.get_stage_state()["lyrics_start"]
+
+    phone_messages, kept, after_reset = asyncio.run(scenario())
+
+    progress = [m for m in phone_messages if m["type"] == "stage_time_update"]
+    assert [m["data"]["lyrics_start"] for m in progress] == [None, 24.5]
+    assert kept == 24.5
+    assert after_reset is None
+
+
 def test_websocket_stage_clock_subscriber_updates_follow_lyrics_viewers(client):
     """Stage clients should know when steady playback clock ticks are useful."""
     with client.websocket_connect("/api/queue/ws") as stage_socket:

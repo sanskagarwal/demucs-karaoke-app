@@ -526,6 +526,8 @@ let currentItem = INITIAL_CURRENT_ITEM;
 const LYRICS_OFFSET_STEP_MS = 250;
 const LYRICS_OFFSET_LIMIT_MS = 10000;
 let lyricsOffsetMs = Number(INITIAL_CURRENT_ITEM?.lyrics_offset_ms) || 0;
+// Start of the first lyric line (before offset), so phones can offer "Skip to lyrics".
+let firstLyricCueTime = null;
 let lastPlaybackStateBroadcastAt = 0;
 let stageClockEnabled = false;
 let isPlaybarScrubbing = false;
@@ -985,6 +987,28 @@ function setLyricsOffset(ms) {
     lyricsOffsetMs = Math.max(-LYRICS_OFFSET_LIMIT_MS, Math.min(LYRICS_OFFSET_LIMIT_MS, Math.round(ms)));
     updateLyricsOffsetUi();
     updateLyricsForTime(getPrimaryCurrentTime());
+    if (firstLyricCueTime !== null) {
+        sendPlaybackTimeUpdate(true);
+    }
+}
+
+function findFirstLyricCueTime(cues) {
+    let first = null;
+    for (const cue of cues) {
+        const time = Number(cue?.time);
+        const text = typeof cue?.text === "string" ? cue.text.trim() : "";
+        if (text && Number.isFinite(time) && time >= 0 && (first === null || time < first)) {
+            first = time;
+        }
+    }
+    return first;
+}
+
+function stageLyricsStartTime() {
+    if (firstLyricCueTime === null || !lyricsState.available) {
+        return null;
+    }
+    return Math.max(0, firstLyricCueTime + lyricsOffsetMs / 1000);
 }
 
 function requestLyricsOffsetChange(deltaMs) {
@@ -1036,6 +1060,7 @@ async function loadLyricsCues() {
 
     const requestId = ++lyricsLoadRequestId;
     const itemId = currentItemId;
+    firstLyricCueTime = null;
     currentLyricsSrc = currentItem?.lyrics_path || currentLyricsSrc || "";
     currentLyricsKind = currentLyricsSrc ? lyricsKindFromPath(currentLyricsSrc) : null;
     syncLyricsRendererVisibility();
@@ -1076,10 +1101,12 @@ async function loadLyricsCues() {
         stageLyrics.setCues(cues);
         stageCdg.clear();
         lyricsState.available = stageLyrics.hasCues();
+        firstLyricCueTime = lyricsState.available ? findFirstLyricCueTime(cues) : null;
         setActiveLyricsRendererEnabled(lyricsState.available && lyricsState.enabled);
         updateLyricsUi();
         syncStageBackgroundEligibility();
         updateLyricsForTime(getPrimaryCurrentTime());
+        sendPlaybackTimeUpdate(true);
     } catch (error) {
         if (requestId !== lyricsLoadRequestId || currentItemId !== itemId) {
             return;
@@ -1638,6 +1665,9 @@ async function applyCurrentPlaybackItem(item) {
     if (currentItemId !== null && currentItemId !== nextItemId) {
         finishSongReactions();
     }
+    if (currentItemId !== nextItemId) {
+        firstLyricCueTime = null;
+    }
     currentItem = item || null;
     currentItemId = nextItemId;
     setLyricsOffset(Number(item?.lyrics_offset_ms) || 0);
@@ -1922,6 +1952,7 @@ function sendPlaybackTimeUpdate(force = false) {
             current_time: force ? currentTime : Math.round(currentTime * 10) / 10,
             is_paused: primary.paused,
             duration,
+            lyrics_start: stageLyricsStartTime(),
             source: "stage",
         },
         timestamp: Date.now(),

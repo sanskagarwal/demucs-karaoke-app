@@ -1053,5 +1053,7 @@
   "host.reset_party": "Reset party",
   "host.confirm_reset_party": "Reset the party? This clears the queue, recently played and failed songs. The song playing now keeps playing.",
   "host.party_reset": "Party reset — fresh start!",
-  "stage.reaction_summary": "{count} reactions"
+  "stage.reaction_summary": "{count} reactions",
+  "queue.song_position": "Song position",
+  "queue.skip_to_lyrics": "Skip to lyrics"
 }

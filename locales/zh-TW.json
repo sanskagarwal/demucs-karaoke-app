@@ -1053,5 +1053,7 @@
   "host.reset_party": "重設派對",
   "host.confirm_reset_party": "重設派對？將清空佇列、最近播放和失敗的歌曲。目前歌曲會繼續播放。",
   "host.party_reset": "派對已重設！",
-  "stage.reaction_summary": "{count} 個互動"
+  "stage.reaction_summary": "{count} 個互動",
+  "queue.song_position": "歌曲進度",
+  "queue.skip_to_lyrics": "跳到歌詞"
 }

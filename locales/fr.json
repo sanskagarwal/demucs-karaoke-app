@@ -1053,5 +1053,7 @@
   "host.reset_party": "Réinitialiser la soirée",
   "host.confirm_reset_party": "Réinitialiser la soirée ? La file, l'historique récent et les échecs seront effacés. La chanson en cours continue.",
   "host.party_reset": "Soirée réinitialisée !",
-  "stage.reaction_summary": "{count} réactions"
+  "stage.reaction_summary": "{count} réactions",
+  "queue.song_position": "Position dans la chanson",
+  "queue.skip_to_lyrics": "Aller aux paroles"
 }

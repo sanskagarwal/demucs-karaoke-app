@@ -141,8 +141,17 @@ body {
 
 .queue-now-progress { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
 .queue-now-progress[hidden] { display: none; }
-.queue-now-progress-track { flex: 1 1 auto; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+.queue-now-progress-track { position: relative; flex: 1 1 auto; display: flex; align-items: center; height: 1.75rem; cursor: pointer; touch-action: pan-y; -webkit-tap-highlight-color: transparent; }
+.queue-now-progress-track:focus-visible { outline: 2px solid #00f2ff; outline-offset: 2px; border-radius: 6px; }
+.queue-now-progress-rail { width: 100%; height: 5px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.14); }
 .queue-now-progress-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #00f2ff, #ff4fd8); transition: width 1s linear; }
+.queue-now-progress-thumb { position: absolute; top: 50%; left: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 999px; background: #fff; box-shadow: 0 0 0 3px rgba(255, 79, 216, 0.35); transform: translateY(-50%); transition: left 1s linear, transform 120ms ease; pointer-events: none; }
+.queue-now-progress.is-scrubbing .queue-now-progress-fill,
+.queue-now-progress.is-scrubbing .queue-now-progress-thumb { transition: none; }
+.queue-now-progress.is-scrubbing .queue-now-progress-thumb { transform: translateY(-50%) scale(1.35); }
+.queue-skip-lyrics { display: inline-flex; align-items: center; gap: 0.25rem; min-height: 2.25rem; margin-top: 0.25rem; padding: 0 0.85rem; border-radius: 999px; background: rgba(0, 242, 255, 0.14); color: #7ff8ff; font-size: 0.75rem; font-weight: 700; transition: transform 120ms ease; }
+.queue-skip-lyrics:active { transform: scale(0.96); }
+.queue-skip-lyrics[hidden] { display: none; }
 .queue-now-progress-time { flex: 0 0 auto; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.65); }
 
 .queue-sheet-action {

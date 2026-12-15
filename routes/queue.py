@@ -1160,11 +1160,20 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
                     if isinstance(raw_duration, (int, float)) and not isinstance(raw_duration, bool)
                     else None
                 )
+                time_kwargs = {}
+                if "lyrics_start" in payload:
+                    raw_lyrics_start = payload.get("lyrics_start")
+                    time_kwargs["lyrics_start"] = (
+                        float(raw_lyrics_start)
+                        if isinstance(raw_lyrics_start, (int, float)) and not isinstance(raw_lyrics_start, bool)
+                        else None
+                    )
                 await manager.set_stage_current_time(
                     current_time=current_time,
                     source=payload.get("source", "stage"),
                     is_paused=is_paused if isinstance(is_paused, bool) else None,
                     duration=duration,
+                    **time_kwargs,
                 )
                 continue
             
