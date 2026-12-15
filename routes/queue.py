@@ -1145,17 +1145,18 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
                     )
                     continue
                 is_paused = payload.get("is_paused")
-                if isinstance(is_paused, bool):
-                    await manager.set_stage_current_time(
-                        current_time=current_time,
-                        source=payload.get("source", "stage"),
-                        is_paused=is_paused,
-                    )
-                else:
-                    await manager.set_stage_current_time(
-                        current_time=current_time,
-                        source=payload.get("source", "stage"),
-                    )
+                raw_duration = payload.get("duration")
+                duration = (
+                    float(raw_duration)
+                    if isinstance(raw_duration, (int, float)) and not isinstance(raw_duration, bool)
+                    else None
+                )
+                await manager.set_stage_current_time(
+                    current_time=current_time,
+                    source=payload.get("source", "stage"),
+                    is_paused=is_paused if isinstance(is_paused, bool) else None,
+                    duration=duration,
+                )
                 continue
             
             # Handle other message types as needed

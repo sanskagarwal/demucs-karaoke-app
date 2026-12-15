@@ -135,6 +135,8 @@ stageRemoteVocalsVolume = Number.isFinite(stageRemoteVocalsVolume)
 let stageRemoteVocalsLastVolume = stageRemoteVocalsVolume > 0 ? stageRemoteVocalsVolume : 1.0;
 let stageRemoteVocalsAvailable = false;
 let stageRemoteCurrentTime = null;
+// Now-playing progress: last stage clock report, extrapolated locally between reports.
+const nowProgressClock = { time: 0, at: 0, paused: true, duration: null };
 let stageRemoteStageDisplays = [];
 let stageRemoteLyricsPresets = [];
 let stageRemoteLyricsSettingsOpen = false;
@@ -1404,6 +1406,7 @@ function updateQueueDisplay(queue) {
         ${layout.upcoming.map((item) => renderQueueStageItem(item, layout)).join('')}
         ${layout.failed.map((item) => renderQueueStageItem(item, layout)).join('')}`;
     window.KaraokeTaskProgress?.sync(queueList);
+    updateNowProgressUi();
 }
 
 // Upcoming songs keep queue order; failed ones are shown last since they can't play.
@@ -1447,6 +1450,8 @@ function renderQueueStageItem(item, layout) {
     const isMine = isMyQueueItem(item);
     const lyricsLinkHtml = isPlaying ? `
                 <a href="${escapeHtml(appUrl('/queue/lyrics'))}" class="mt-2 inline-flex min-h-10 items-center gap-1 rounded-full bg-primary/15 px-3 text-xs font-bold text-primary transition-all active:scale-95"><span class="material-symbols-outlined text-base">lyrics</span>${escapeHtml(t('queue.lyrics_on_phone'))}</a>` : '';
+    const progressHtml = isPlaying ? `
+                <div class="queue-now-progress" aria-hidden="true"><div class="queue-now-progress-track"><div class="queue-now-progress-fill"></div></div><span class="queue-now-progress-time"></span></div>` : '';
     const isTappable = getQueueItemActions(item, layout).length > 0;
     return `
         <article class="queue-item queue-stage-item ${isPlaying ? 'queue-stage-item-playing' : ''} ${isMine ? 'is-mine' : ''} ${isFailed ? 'opacity-70' : ''} ${isTappable ? 'cursor-pointer' : ''}" data-id="${item.id}" data-media-id="${item.media_id ?? ''}" data-task-id="${item.task_id ?? ''}" data-status="${item.status}" data-draggable="${canReorder ? 'true' : 'false'}" data-processing-progress="${item.processing_progress ?? ''}" data-processing-label="${escapeHtml(item.processing_label || '')}">
@@ -1459,7 +1464,7 @@ function renderQueueStageItem(item, layout) {
                     ${isPlaying ? `<span class="queue-status-chip queue-status-playing">${escapeHtml(t('queue.playing'))}</span>` : ''}
                 </div>
                 ${isMine ? `<p class="mt-1"><span class="queue-mine-chip">${escapeHtml(t('queue.you'))}</span></p>` : item.requested_by_name ? `<p class="mt-0.5 truncate text-sm text-on-surface-variant">${escapeHtml(item.requested_by_name)}</p>` : item.artist ? `<p class="mt-0.5 truncate text-sm text-on-surface-variant">${escapeHtml(item.artist)}</p>` : ''}
-                ${statusHtml}${lyricsLinkHtml}
+                ${progressHtml}${statusHtml}${lyricsLinkHtml}
             </div>
         </article>`;
 }
@@ -3601,6 +3606,7 @@ window.addEventListener('queue_item_failed', (event) => {
 });
 
 window.addEventListener('stage_state_update', (event) => {
+    setNowProgressClock(event.detail);
     const isPaused = event.detail?.is_paused;
     if (typeof isPaused === 'boolean') {
         stageRemotePaused = isPaused;
@@ -3677,7 +3683,56 @@ document.querySelectorAll('#reaction-bar [data-reaction]').forEach((button) => {
     button.innerHTML = window.ParaokeXmasIcons?.get(button.dataset.reaction) || '';
 });
 
+function formatClock(seconds) {
+    const total = Math.max(0, Math.floor(seconds));
+    const minutes = Math.floor(total / 60);
+    return `${minutes}:${String(total % 60).padStart(2, '0')}`;
+}
+
+function setNowProgressClock(detail) {
+    if (!detail) {
+        return;
+    }
+    const time = Number.isFinite(detail.estimated_time) ? detail.estimated_time : detail.current_time;
+    if (typeof time === 'number' && Number.isFinite(time)) {
+        nowProgressClock.time = Math.max(0, time);
+        nowProgressClock.at = performance.now();
+    }
+    if (typeof detail.is_paused === 'boolean') {
+        nowProgressClock.paused = detail.is_paused;
+    }
+    if ('duration' in detail) {
+        nowProgressClock.duration = Number.isFinite(detail.duration) && detail.duration > 0 ? detail.duration : null;
+    }
+    updateNowProgressUi();
+}
+
+function updateNowProgressUi() {
+    const element = document.querySelector('.queue-now-progress');
+    if (!element) {
+        return;
+    }
+    const { duration } = nowProgressClock;
+    if (!duration) {
+        element.hidden = true;
+        return;
+    }
+    const tempo = Number.isFinite(stageRemoteTempo) && stageRemoteTempo > 0 ? stageRemoteTempo : 1;
+    const elapsed = nowProgressClock.paused ? 0 : (performance.now() - nowProgressClock.at) / 1000 * tempo;
+    const position = Math.min(duration, nowProgressClock.time + elapsed);
+    element.hidden = false;
+    element.querySelector('.queue-now-progress-fill').style.width = `${(position / duration) * 100}%`;
+    element.querySelector('.queue-now-progress-time').textContent = `${formatClock(position)} / ${formatClock(duration)}`;
+}
+
+window.setInterval(() => {
+    if (!document.hidden) {
+        updateNowProgressUi();
+    }
+}, 1000);
+
 window.addEventListener('stage_time_update', (event) => {
+    setNowProgressClock(event.detail);
     const currentTime = event.detail?.current_time;
     if (typeof currentTime === 'number' && Number.isFinite(currentTime)) {
         stageRemoteCurrentTime = Math.max(0, currentTime);

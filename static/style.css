@@ -139,6 +139,12 @@ body {
 
 .queue-status-next { background: rgba(0, 242, 255, 0.12); color: #00f2ff; }
 
+.queue-now-progress { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.5rem; }
+.queue-now-progress[hidden] { display: none; }
+.queue-now-progress-track { flex: 1 1 auto; height: 4px; overflow: hidden; border-radius: 999px; background: rgba(255, 255, 255, 0.12); }
+.queue-now-progress-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #00f2ff, #ff4fd8); transition: width 1s linear; }
+.queue-now-progress-time { flex: 0 0 auto; font-size: 0.75rem; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.65); }
+
 .queue-sheet-action {
     display: flex;
     min-height: 3.5rem;

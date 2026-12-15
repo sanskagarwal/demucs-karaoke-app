@@ -533,6 +533,7 @@ let playbarPreviewTime = 0;
 let stageDisplayNameUpdateTimer = null;
 const SOFT_DRIFT_THRESHOLD_SECONDS = 0.12;
 const PLAYBACK_CLOCK_BROADCAST_INTERVAL_MS = 1000;
+const PROGRESS_CLOCK_BROADCAST_INTERVAL_MS = 5000;
 const MEDIA_SEEK_TIMEOUT_MS = 1200;
 const MEDIA_READY_TIMEOUT_MS = 1200;
 const MEDIA_METADATA_TIMEOUT_MS = 1500;
@@ -1796,20 +1797,23 @@ function sendPlaybackTimeUpdate(force = false) {
         return;
     }
     updatePlaybarUi(primary.currentTime || 0);
-    if (!force && !stageClockEnabled) {
-        return;
-    }
+    // Lyrics viewers need a 1 s clock; phones only need a slow one for the progress bar.
+    const interval = stageClockEnabled
+        ? PLAYBACK_CLOCK_BROADCAST_INTERVAL_MS
+        : PROGRESS_CLOCK_BROADCAST_INTERVAL_MS;
     const now = performance.now();
-    if (!force && now - lastPlaybackStateBroadcastAt < PLAYBACK_CLOCK_BROADCAST_INTERVAL_MS) {
+    if (!force && now - lastPlaybackStateBroadcastAt < interval) {
         return;
     }
     lastPlaybackStateBroadcastAt = now;
     const currentTime = primary.currentTime || 0;
+    const duration = Number.isFinite(primary.duration) && primary.duration > 0 ? primary.duration : null;
     sendStageCommandRaw({
         type: "stage_time_update",
         data: {
             current_time: force ? currentTime : Math.round(currentTime * 10) / 10,
             is_paused: primary.paused,
+            duration,
             source: "stage",
         },
         timestamp: Date.now(),
@@ -3014,6 +3018,7 @@ function bindPrimaryMediaEvents(mediaElement) {
             return;
         }
         updatePlaybarUi(mediaElement.currentTime || 0);
+        sendPlaybackTimeUpdate(true);
     });
     mediaElement.addEventListener("play", async () => {
         if (mediaElement !== getPrimaryPlayer()) {

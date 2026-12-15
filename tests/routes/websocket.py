@@ -1323,6 +1323,9 @@ def test_websocket_stage_time_update_broadcasts_only_to_lyrics_viewers(client):
                 )
 
                 queue_event = receive_non_ping(queue_receiver)
+                if queue_event["type"] == "stage_time_update":
+                    # Phones may get a throttled progress clock; it never goes to the stage.
+                    queue_event = receive_non_ping(queue_receiver)
                 assert queue_event["type"] == "stage_control_command"
                 assert queue_event["data"]["command"] == "pause"
 
@@ -1334,6 +1337,41 @@ def test_websocket_stage_time_update_broadcasts_only_to_lyrics_viewers(client):
                 assert lyrics_event["type"] == "stage_time_update"
                 assert lyrics_event["data"]["current_time"] == 18.25
                 assert lyrics_event["data"]["is_paused"] is True
+
+def test_stage_clock_sends_phones_throttled_progress_with_duration():
+    """Phones get a slow clock for the progress bar; jumps and pauses go out at once."""
+    from services.websocket_manager import ConnectionManager
+
+    class FakeSocket:
+        def __init__(self):
+            self.messages = []
+
+        async def send_json(self, message):
+            self.messages.append(message)
+
+    async def scenario():
+        manager = ConnectionManager()
+        phone, stage = FakeSocket(), FakeSocket()
+        manager.active_connections = [phone, stage]
+        manager._connection_context = {phone: {"role": "queue"}, stage: {"role": "stage"}}
+
+        await manager.set_stage_current_time(10.0, source="stage", is_paused=False, duration=200.0)
+        await manager.set_stage_current_time(11.0, source="stage", is_paused=False, duration=200.0)
+        await manager.set_stage_current_time(90.0, source="stage", is_paused=False)
+        await manager.set_stage_current_time(90.0, source="stage", is_paused=True)
+        return phone.messages, stage.messages
+
+    phone_messages, stage_messages = asyncio.run(scenario())
+
+    assert stage_messages == []
+    assert [m["type"] for m in phone_messages] == ["stage_time_update"] * 3
+    assert [(m["data"]["current_time"], m["data"]["is_paused"]) for m in phone_messages] == [
+        (10.0, False),
+        (90.0, False),
+        (90.0, True),
+    ]
+    assert all(m["data"]["duration"] == 200.0 for m in phone_messages)
+
 
 def test_websocket_stage_clock_subscriber_updates_follow_lyrics_viewers(client):
     """Stage clients should know when steady playback clock ticks are useful."""

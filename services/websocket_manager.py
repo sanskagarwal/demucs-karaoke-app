@@ -1,6 +1,8 @@
 """WebSocket connection manager for real-time queue and presence updates."""
 import asyncio
 import logging
+import math
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -14,6 +16,7 @@ STAGE_PITCH_SEMITONES_LIMIT = 6
 STAGE_TEMPO_MIN = 0.75
 STAGE_TEMPO_MAX = 1.25
 LYRICS_OFFSET_LIMIT_MS = 10000
+QUEUE_PROGRESS_INTERVAL_SECONDS = 5.0
 REACTION_IDS = frozenset({"heart", "santa", "gift", "bell", "snowflake", "star", "snowman", "candy_cane"})
 REACTION_RATE_LIMIT = 6
 REACTION_RATE_WINDOW_SECONDS = 3.0
@@ -43,7 +46,11 @@ class ConnectionManager:
             "lyrics_offset_ms": 0,
             "lyrics_offset_media_id": None,
             "xmas_theme": True,
+            "duration": None,
         }
+        # Monotonic time of the last stage clock report, for phone progress estimates.
+        self._stage_clock_at = time.monotonic()
+        self._queue_progress_sent_at = 0.0
         self._sync_version = 0
         self._owner_loop: asyncio.AbstractEventLoop | None = None
 
@@ -704,6 +711,8 @@ class ConnectionManager:
                     "lyrics_offset_ms": state["lyrics_offset_ms"],
                     "lyrics_offset_media_id": state["lyrics_offset_media_id"],
                     "xmas_theme": state.get("xmas_theme", True),
+                    "duration": state.get("duration"),
+                    "estimated_time": self.estimate_stage_time(),
                     "source": source,
                 },
                 "timestamp": self._timestamp(),
@@ -721,6 +730,37 @@ class ConnectionManager:
                 "data": {
                     "current_time": state["current_time"],
                     "is_paused": state["is_paused"],
+                    "source": source,
+                },
+                "timestamp": self._timestamp(),
+            },
+            targets,
+        )
+
+    def estimate_stage_time(self) -> float:
+        """Stage playback position extrapolated from the last clock report."""
+        state = self._stage_state
+        if state["is_paused"]:
+            return state["current_time"]
+        elapsed = max(0.0, time.monotonic() - self._stage_clock_at)
+        return state["current_time"] + elapsed * float(state.get("tempo") or 1.0)
+
+    async def _maybe_send_queue_progress(self, *, force: bool, source: str) -> None:
+        """Send phones a low-rate clock for the now-playing progress bar."""
+        now = time.monotonic()
+        if not force and now - self._queue_progress_sent_at < QUEUE_PROGRESS_INTERVAL_SECONDS:
+            return
+        self._queue_progress_sent_at = now
+        state = self._stage_state
+        targets = await self._get_connections_by_roles(frozenset({"queue"}))
+        await self._broadcast_to_connections(
+            {
+                "type": "stage_time_update",
+                "data": {
+                    "current_time": state["current_time"],
+                    "estimated_time": state["current_time"],
+                    "is_paused": state["is_paused"],
+                    "duration": state.get("duration"),
                     "source": source,
                 },
                 "timestamp": self._timestamp(),
@@ -750,11 +790,26 @@ class ConnectionManager:
         source: str = "unknown",
         is_paused: bool | None = None,
         broadcast_state: bool = False,
+        duration: float | None = None,
     ):
         """Set the current playback timestamp and broadcast clock or full state."""
+        expected = self.estimate_stage_time()
+        was_paused = self._stage_state["is_paused"]
         self._stage_state["current_time"] = max(0.0, float(current_time))
+        self._stage_clock_at = time.monotonic()
         if isinstance(is_paused, bool):
             self._stage_state["is_paused"] = is_paused
+        if duration is not None and math.isfinite(duration) and duration > 0:
+            self._stage_state["duration"] = float(duration)
+        if broadcast_state:
+            # The full state update already carries the clock and duration for phones.
+            self._queue_progress_sent_at = time.monotonic()
+        else:
+            jumped = abs(self._stage_state["current_time"] - expected) > 2.5
+            await self._maybe_send_queue_progress(
+                force=jumped or was_paused != self._stage_state["is_paused"],
+                source=source,
+            )
         if broadcast_state:
             await self.broadcast_stage_state_update(source=source)
         else:
@@ -810,6 +865,8 @@ class ConnectionManager:
         """Reset per-item playback state while preserving user mix preferences."""
         self._stage_state["is_paused"] = False
         self._stage_state["current_time"] = 0.0
+        self._stage_state["duration"] = None
+        self._stage_clock_at = time.monotonic()
         # Key and tempo are chosen per song, so each new item starts at the original.
         self._stage_state["pitch_semitones"] = 0
         self._stage_state["tempo"] = 1.0
