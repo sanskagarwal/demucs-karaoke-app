@@ -28,7 +28,7 @@ from services.lyrics_preset_service import (
 )
 from services.processing_task_service import processing_task_service, task_execution_coordinator
 from services.auth_service import ADMIN_SESSION_COOKIE
-from services.queue_service import QueueService
+from services.queue_service import AlreadyQueuedError, QueueService
 from services.websocket_manager import (
     LYRICS_OFFSET_LIMIT_MS,
     REACTION_IDS,
@@ -240,6 +240,11 @@ async def add_to_queue(
             detail="queue_as_guest_id requires an admin session",
         )
 
+    duplicate = queue_service.find_upcoming_duplicate(
+        db, media_item_id=item.media_item_id, youtube_id=item.youtube_id
+    )
+    if duplicate is not None:
+        raise HTTPException(status_code=409, detail=str(AlreadyQueuedError(duplicate)))
     item = await _apply_auto_lyrics(item, db)
     try:
         response = queue_service.add_to_queue(
@@ -254,6 +259,8 @@ async def add_to_queue(
             requester_name=requester_name,
             owner_guest_id=queue_as_guest_id,
         )
+    except AlreadyQueuedError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     # Broadcast immediately after adding

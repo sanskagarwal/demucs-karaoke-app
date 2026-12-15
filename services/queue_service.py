@@ -30,6 +30,15 @@ _LYRICS_SUFFIXES = {".json", ".lrc", ".srt", ".txt", ".cdg"}
 _ACTIVE_TASK_UNSET = object()
 
 
+class AlreadyQueuedError(ValueError):
+    """The song is already waiting in the queue (double taps, two people picking it)."""
+
+    def __init__(self, existing: "QueueItem"):
+        self.existing = existing
+        name = (existing.requester_name or "").strip()
+        super().__init__(f"Already in the queue (added by {name})" if name else "Already in the queue")
+
+
 class QueueService:
     """Service for queue operations."""
     POSITION_STEP = 1000
@@ -41,6 +50,32 @@ class QueueService:
         QueueStatus.PLAYING,
         QueueStatus.FAILED,
     )
+
+    UPCOMING_QUEUE_STATUSES = (
+        QueueStatus.PENDING,
+        QueueStatus.DOWNLOADING,
+        QueueStatus.PROCESSING,
+        QueueStatus.READY,
+    )
+
+    def find_upcoming_duplicate(
+        self,
+        db: Session,
+        *,
+        media_item_id: int | None = None,
+        youtube_id: str | None = None,
+    ) -> Optional[QueueItem]:
+        """Return a waiting queue item for the same song, if any (playing ones may be re-added)."""
+        query = db.query(QueueItem).filter(QueueItem.status.in_(self.UPCOMING_QUEUE_STATUSES))
+        if media_item_id is not None:
+            query = query.filter(QueueItem.media_id == media_item_id)
+        elif youtube_id:
+            query = query.join(MediaItem, MediaItem.id == QueueItem.media_id).filter(
+                MediaItem.youtube_id == youtube_id
+            )
+        else:
+            return None
+        return query.order_by(QueueItem.position).first()
 
     def add_to_queue(
         self,
@@ -77,6 +112,10 @@ class QueueService:
             )
         else:
             raise ValueError("Either youtube_id or media_item_id is required")
+        duplicate = self.find_upcoming_duplicate(db, media_item_id=media_item.id)
+        if duplicate is not None:
+            db.rollback()
+            raise AlreadyQueuedError(duplicate)
         if item.artist:
             known_artists.invalidate()
 

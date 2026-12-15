@@ -1189,6 +1189,14 @@ async function submitQueueItem(selection, buttonElement, options = {}) {
             body: JSON.stringify(payload),
         });
 
+        if (response.status === 409) {
+            const error = await response.json().catch(() => ({}));
+            showQueueToast(error.detail || t('media.queue_failed'));
+            button.innerHTML = originalButtonHtml;
+            button.disabled = false;
+            closeQueueConfigModal();
+            return;
+        }
         if (!response.ok) {
             const error = await response.json();
             throw new Error(error.detail || t('media.queue_failed'));
@@ -3872,6 +3880,11 @@ async function singHistoryEntryAgain(entry, button) {
                 is_karaoke: entry.is_karaoke,
             }),
         });
+        if (response.status === 409) {
+            const error = await response.json().catch(() => ({}));
+            showQueueToast(error.detail || t('media.queue_failed'));
+            return;
+        }
         if (!response.ok) {
             const error = await response.json().catch(() => ({}));
             throw new Error(error.detail || t('media.queue_failed'));

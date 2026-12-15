@@ -169,6 +169,30 @@ def test_add_to_queue(client):
     assert data["status"] == "pending"
 
 
+def test_add_to_queue_rejects_song_already_waiting_but_allows_replay(client):
+    """A double tap (or two guests picking it) must not queue the same song twice."""
+    client.cookies.set("karaoke_singer", "Alex")
+    payload = {"youtube_id": "dup123", "title": "Dup Song", "is_karaoke": False}
+    first = client.post("/api/queue/", json=payload)
+    assert first.status_code == 200
+
+    again = client.post("/api/queue/", json=payload)
+    assert again.status_code == 409
+    assert again.json()["detail"] == "Already in the queue (added by Alex)"
+    by_media = client.post(
+        "/api/queue/",
+        json={"media_item_id": first.json()["media_id"], "title": "Dup Song"},
+    )
+    assert by_media.status_code == 409
+
+    with TestingSessionLocal() as db:
+        assert db.query(QueueItem).count() == 1
+        db.query(QueueItem).update({QueueItem.status: QueueStatus.PLAYING})
+        db.commit()
+    # Singing it again later is fine once it is on stage.
+    assert client.post("/api/queue/", json=payload).status_code == 200
+
+
 def test_add_to_queue_rejects_oversized_body_and_lyrics(client):
     response = client.post(
         "/api/queue/",
