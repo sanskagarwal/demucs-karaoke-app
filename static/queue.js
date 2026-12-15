@@ -3239,8 +3239,9 @@ function sendStageSeekRelative(offsetSeconds) {
     }
 }
 
-stageRemoteSeekForwardBtn?.addEventListener('click', () => sendStageSeekRelative(5));
-stageRemoteSeekBackBtn?.addEventListener('click', () => sendStageSeekRelative(-5));
+const STAGE_REMOTE_SEEK_STEP_SECONDS = 20;
+stageRemoteSeekForwardBtn?.addEventListener('click', () => sendStageSeekRelative(STAGE_REMOTE_SEEK_STEP_SECONDS));
+stageRemoteSeekBackBtn?.addEventListener('click', () => sendStageSeekRelative(-STAGE_REMOTE_SEEK_STEP_SECONDS));
 
 function sendStageLyricsEnabled(nextEnabled, { requireLyricsTrack = false } = {}) {
     if (!queueWebSocket) return false;
