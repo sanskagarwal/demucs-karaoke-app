@@ -3920,6 +3920,49 @@ function schedulePlayHistoryRefresh() {
     queueHistoryRefreshTimer = setTimeout(refreshPlayHistory, 500);
 }
 
+async function queueSurpriseSong(button) {
+    button.disabled = true;
+    try {
+        const pickResponse = await fetch(`${API_BASE}/api/queue/surprise`);
+        const pick = await pickResponse.json().catch(() => ({}));
+        if (!pickResponse.ok) {
+            showQueueToast(pickResponse.status === 404 ? t('queue.surprise_none') : (pick.detail || t('media.queue_failed')));
+            return;
+        }
+        const response = await fetch(`${API_BASE}/api/queue/`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                media_item_id: pick.media_item_id,
+                title: pick.title,
+                artist: pick.artist || undefined,
+                is_karaoke: false,
+            }),
+        });
+        if (!response.ok) {
+            const error = await response.json().catch(() => ({}));
+            showQueueToast(error.detail || t('media.queue_failed'));
+            return;
+        }
+        const item = await response.json();
+        try {
+            await fetch(`${API_BASE}/api/queue/${item.id}/process`, { method: 'POST' });
+        } catch (processError) {
+            logger.warn('Processing trigger failed (will be retried):', processError);
+        }
+        showQueueToast(t('queue.surprise_added', { title: pick.title }));
+        refreshQueue(true);
+    } catch (error) {
+        showQueueToast(error.message || t('media.queue_failed'));
+    } finally {
+        button.disabled = false;
+    }
+}
+
+document.getElementById('surprise-btn')?.addEventListener('click', (event) => {
+    queueSurpriseSong(event.currentTarget);
+});
+
 async function singHistoryEntryAgain(entry, button) {
     if (!entry?.media_id) {
         return;

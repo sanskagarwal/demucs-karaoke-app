@@ -1043,5 +1043,8 @@
   "queue.reaction_star": "星星",
   "queue.reaction_snowman": "雪人",
   "queue.reaction_candy_cane": "拐杖糖",
-  "queue.xmas_decorations": "圣诞装饰"
+  "queue.xmas_decorations": "圣诞装饰",
+  "queue.surprise_me": "随机来一首",
+  "queue.surprise_added": "🎲 已添加：{title}",
+  "queue.surprise_none": "没有可选的新歌了"
 }

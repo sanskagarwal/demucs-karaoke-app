@@ -1043,5 +1043,8 @@
   "queue.reaction_star": "Étoile",
   "queue.reaction_snowman": "Bonhomme de neige",
   "queue.reaction_candy_cane": "Sucre d’orge",
-  "queue.xmas_decorations": "Décorations de Noël"
+  "queue.xmas_decorations": "Décorations de Noël",
+  "queue.surprise_me": "Surprends-moi",
+  "queue.surprise_added": "🎲 Ajoutée : {title}",
+  "queue.surprise_none": "Plus de nouvelles chansons"
 }

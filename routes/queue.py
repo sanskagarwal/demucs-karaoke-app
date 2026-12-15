@@ -302,6 +302,15 @@ async def clear_play_history(
     return {"status": "cleared", "removed": removed}
 
 
+@router.get("/surprise")
+def pick_surprise_song(db: Session = Depends(get_db)):
+    """Pick a random ready song nobody has queued or sung in the last few hours."""
+    item = queue_service.pick_surprise_media(db)
+    if item is None:
+        raise HTTPException(status_code=404, detail="Every song has been sung already!")
+    return {"media_item_id": item.id, "title": item.title, "artist": item.artist}
+
+
 @router.get("/current", response_model=QueueItemResponse | None)
 def get_current(db: Session = Depends(get_db)):
     """Get currently playing item."""

@@ -1043,5 +1043,8 @@
   "queue.reaction_star": "Stella",
   "queue.reaction_snowman": "Pupazzo di neve",
   "queue.reaction_candy_cane": "Bastoncino di zucchero",
-  "queue.xmas_decorations": "Decorazioni natalizie"
+  "queue.xmas_decorations": "Decorazioni natalizie",
+  "queue.surprise_me": "Sorprendimi",
+  "queue.surprise_added": "🎲 Aggiunta: {title}",
+  "queue.surprise_none": "Nessuna nuova canzone disponibile"
 }

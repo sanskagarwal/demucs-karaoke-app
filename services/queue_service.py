@@ -1,8 +1,11 @@
 """Queue service for managing the karaoke queue."""
 import json
 import logging
+import math
+import random
 import re
 import shutil
+from datetime import timedelta
 from pathlib import Path
 from typing import List, Optional
 from sqlalchemy.orm import Session, joinedload, object_session
@@ -57,6 +60,46 @@ class QueueService:
         QueueStatus.PROCESSING,
         QueueStatus.READY,
     )
+
+    SURPRISE_RECENT_HOURS = 12
+
+    def pick_surprise_media(self, db: Session, rng: random.Random | None = None) -> MediaItem | None:
+        """Random karaoke-ready library song that isn't queued or sung recently.
+
+        Weighted by sqrt(popularity) so well-known songs come up more often
+        without the same few hits winning every time.
+        """
+        from models import utc_now
+        from services.media_metadata_service import popularity_score
+
+        busy_ids = {
+            media_id
+            for (media_id,) in db.query(QueueItem.media_id).filter(
+                QueueItem.status.in_(self.ACTIVE_QUEUE_STATUSES),
+                QueueItem.media_id.isnot(None),
+            )
+        }
+        busy_ids |= {
+            media_id
+            for (media_id,) in db.query(PlayHistory.media_id).filter(
+                PlayHistory.media_id.isnot(None),
+                PlayHistory.played_at >= utc_now() - timedelta(hours=self.SURPRISE_RECENT_HOURS),
+            )
+        }
+        candidates = [
+            item
+            for item in db.query(MediaItem).filter(
+                MediaItem.missing.is_(False),
+                MediaItem.media_path.isnot(None),
+                MediaItem.vocals_path.isnot(None),
+                MediaItem.vocals_path != "",
+            )
+            if item.id not in busy_ids
+        ]
+        if not candidates:
+            return None
+        weights = [math.sqrt(popularity_score(item.view_count, item.language) + 1) for item in candidates]
+        return (rng or random).choices(candidates, weights=weights, k=1)[0]
 
     def find_upcoming_duplicate(
         self,

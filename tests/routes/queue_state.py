@@ -538,3 +538,35 @@ def test_play_history_records_completed_and_skipped_songs(client):
     cleared = client.delete("/api/queue/history")
     assert cleared.json() == {"status": "cleared", "removed": 2}
     assert client.get("/api/queue/history").json() == []
+
+
+def test_surprise_pick_skips_unready_queued_and_recently_sung_songs(client):
+    """Surprise me only offers karaoke-ready songs nobody queued or sang recently."""
+    from datetime import timedelta
+    from models import PlayHistory, utc_now
+
+    with TestingSessionLocal() as db:
+        def song(title, **fields):
+            item = MediaItem(title=title, media_path=f"/media/{title}.mp4", vocals_path=f"/media/{title}.vocals.mp3", **fields)
+            db.add(item)
+            return item
+
+        song("Missing", missing=True)
+        db.add(MediaItem(title="No Stems", media_path="/media/nostems.mp4"))
+        queued = song("Queued")
+        sung = song("Sung")
+        old = song("Sung Yesterday")
+        db.flush()
+        db.add(QueueItem(media_id=queued.id, status=QueueStatus.READY, position=1000))
+        db.add(PlayHistory(media_id=sung.id, title="Sung", outcome="completed", played_at=utc_now() - timedelta(hours=2)))
+        db.add(PlayHistory(media_id=old.id, title="Sung Yesterday", outcome="completed", played_at=utc_now() - timedelta(hours=20)))
+        db.commit()
+        old_id = old.id
+
+    picks = {client.get("/api/queue/surprise").json()["title"] for _ in range(10)}
+    assert picks == {"Sung Yesterday"}
+
+    with TestingSessionLocal() as db:
+        db.add(PlayHistory(media_id=old_id, title="Sung Yesterday", outcome="completed", played_at=utc_now()))
+        db.commit()
+    assert client.get("/api/queue/surprise").status_code == 404
