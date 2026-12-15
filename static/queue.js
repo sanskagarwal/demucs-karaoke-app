@@ -2972,11 +2972,9 @@ function updateStageRemoteLyricsUi() {
     const canUseLyricsControl = connected && stageRemoteCanControl;
     const canOpenSettings = canUseLyricsControl && isAdminUser;
     const selectedStage = getSelectedRemoteStage();
-    const selectedPreset = Number(stageRemoteLyricsPresetSelect?.value || 0);
     const canApplySettings = canOpenSettings
         && stageRemoteStageDisplays.length > 0
         && Boolean(selectedStage)
-        && selectedPreset > 0
         && !stageRemoteLyricsApplyPending;
 
     if (stageRemoteLyricsSettingsBtn) {
@@ -3305,12 +3303,7 @@ function sendRemoteLyricsApply({ override = false } = {}) {
         return false;
     }
 
-    const presetId = Number(stageRemoteLyricsPresetSelect?.value || 0);
-    if (presetId <= 0) {
-        setStageRemoteLyricsStatus(t('queue.stage_lyrics_choose_preset'));
-        updateStageRemoteLyricsUi();
-        return false;
-    }
+    const presetId = Number(stageRemoteLyricsPresetSelect?.value || 0) || null;
 
     const lyricsEnabled = Boolean(stageRemoteLyricsEnabledToggle?.checked);
     const backgroundMediaEnabled = Boolean(stageRemoteLyricsBackgroundEnabledToggle?.checked);
@@ -3389,11 +3382,20 @@ stageRemoteLyricsBackgroundEnabledToggle?.addEventListener('change', () => {
         stageRemoteLyricsBackgroundEnabledToggle.checked = stageRemoteLyricsBackgroundEnabled;
     }
 });
-stageRemoteLyricsSizeSlider?.addEventListener('input', updateRemoteLyricsSliderLabels);
-stageRemoteLyricsWidthSlider?.addEventListener('input', updateRemoteLyricsSliderLabels);
+let stageRemoteLyricsSlidersTouched = false;
+[stageRemoteLyricsSizeSlider, stageRemoteLyricsWidthSlider].forEach((slider) => {
+    slider?.addEventListener('input', () => {
+        stageRemoteLyricsSlidersTouched = true;
+        updateRemoteLyricsSliderLabels();
+    });
+});
 
+// Without a preset there is nothing else to apply, so the sliders always count.
 stageRemoteLyricsApplyBtn?.addEventListener('click', () => {
-    sendRemoteLyricsApply({ override: false });
+    const hasPreset = Number(stageRemoteLyricsPresetSelect?.value || 0) > 0;
+    if (sendRemoteLyricsApply({ override: stageRemoteLyricsSlidersTouched || !hasPreset })) {
+        stageRemoteLyricsSlidersTouched = false;
+    }
 });
 
 stageRemoteLyricsOverrideBtn?.addEventListener('click', () => {

@@ -746,7 +746,7 @@
   "stage.lyrics_settings_help": "Open lyrics style documentation",
   "stage.lyrics_custom_font_weight": "Custom font weight",
   "stage.lyrics_download": "Download",
-  "stage.lyrics_apply": "Apply",
+  "stage.lyrics_apply": "Apply JSON",
   "stage.lyrics_font": "Typeface",
   "stage.lyrics_font_custom": "Custom",
   "stage.lyrics_font_karaoke": "Karaoke",

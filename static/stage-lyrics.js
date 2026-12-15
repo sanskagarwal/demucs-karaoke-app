@@ -6,7 +6,8 @@
  * settings so the already-large stage script stays manageable.
  */
 class StageLyricsController {
-  static STORAGE_KEY = "karaoke_stage_lyrics_settings_v1";
+  static STORAGE_KEY = "karaoke_stage_lyrics_settings_v2";
+  static LEGACY_STORAGE_KEY = "karaoke_stage_lyrics_settings_v1";
   // Around intros, instrumental breaks and outros: show lyrics this long before the
   // next line starts, and keep them this long after the current line ends.
   static LEAD_SECONDS = 3;
@@ -70,7 +71,7 @@ class StageLyricsController {
     fontPreset: "readable_cjk",
     customFontFamily: "",
     customFontWeight: 700,
-    sizeVw: 4.5,
+    sizeVw: 4.0,
     lineWidthPct: 85,
     lineGapVw: 0.8,
     neighborLineScalePct: 60,
@@ -87,7 +88,7 @@ class StageLyricsController {
     backgroundMediaPath: "",
     backgroundMediaOpacityPct: 100,
     backdropOpacityPct: 30,
-    position: "center",
+    position: "bottom",
   };
 
   static BACKGROUND_IMAGE_EXTENSIONS = new Set([
@@ -751,7 +752,13 @@ class StageLyricsController {
     try {
       const stored = window.localStorage?.getItem(StageLyricsController.STORAGE_KEY);
       if (!stored) {
-        return { ...StageLyricsController.DEFAULT_SETTINGS };
+        // v2 made lyrics smaller and moved them to the bottom; keep the rest of v1.
+        const legacy = window.localStorage?.getItem(StageLyricsController.LEGACY_STORAGE_KEY);
+        if (!legacy) {
+          return { ...StageLyricsController.DEFAULT_SETTINGS };
+        }
+        const { sizeVw: _size, position: _position, ...rest } = JSON.parse(legacy);
+        return this.normalizeSettings({ ...StageLyricsController.DEFAULT_SETTINGS, ...rest });
       }
       return this.normalizeSettings({
         ...StageLyricsController.DEFAULT_SETTINGS,
@@ -772,7 +779,7 @@ class StageLyricsController {
       customFontWeight: StageLyricsController.CUSTOM_FONT_WEIGHTS.has(Number(settings.customFontWeight))
         ? Number(settings.customFontWeight)
         : StageLyricsController.DEFAULT_SETTINGS.customFontWeight,
-      sizeVw: this.clampNumber(settings.sizeVw, 3.2, 8.8, StageLyricsController.DEFAULT_SETTINGS.sizeVw),
+      sizeVw: this.clampNumber(settings.sizeVw, 2.4, 8.8, StageLyricsController.DEFAULT_SETTINGS.sizeVw),
       lineWidthPct: Math.round(this.clampNumber(settings.lineWidthPct, 60, 100, StageLyricsController.DEFAULT_SETTINGS.lineWidthPct)),
       lineGapVw: this.clampNumber(settings.lineGapVw, 0.2, 2, StageLyricsController.DEFAULT_SETTINGS.lineGapVw),
       neighborLineScalePct: Math.round(this.clampNumber(settings.neighborLineScalePct, 30, 100, StageLyricsController.DEFAULT_SETTINGS.neighborLineScalePct)),
@@ -889,7 +896,7 @@ class StageLyricsController {
 
     this.overlay.style.setProperty("--stage-lyrics-font-family", fontFamily);
     this.overlay.style.setProperty("--stage-lyrics-font-weight", String(fontWeight));
-    this.overlay.style.setProperty("--stage-lyrics-size", `clamp(1.2rem, ${this.settings.sizeVw}cqw, 6.8rem)`);
+    this.overlay.style.setProperty("--stage-lyrics-size", `clamp(1rem, ${this.settings.sizeVw}cqw, 12rem)`);
     this.overlay.style.setProperty("--stage-lyrics-lines-width", `${this.settings.lineWidthPct}cqw`);
     this.overlay.style.setProperty("--stage-lyrics-line-gap", `clamp(0.2rem, ${this.settings.lineGapVw}cqw, 2rem)`);
     this.overlay.style.setProperty("--stage-lyrics-line-scale", `${this.settings.neighborLineScalePct / 100}`);
@@ -1215,6 +1222,7 @@ class StageLyricsController {
         this.updateSettingFromInput(name, input);
         if (name !== "customFontFamily") {
           this.applySettings();
+          this.saveSettings();
         }
         this.syncSettingsUi({ keepFocus: true });
       });

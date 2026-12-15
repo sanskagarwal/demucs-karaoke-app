@@ -810,7 +810,7 @@
         justify-content: center;
         padding: 0 clamp(1rem, 4cqw, 5rem);
         --stage-lyrics-font-family: "Plus Jakarta Sans", "Helvetica Neue", Arial, sans-serif;
-        --stage-lyrics-size: clamp(1.2rem, 5.6cqw, 6.8rem);
+        --stage-lyrics-size: clamp(1rem, 4cqw, 12rem);
         --stage-lyrics-text-color: #fff8df;
         --stage-lyrics-active-color: #ffd84f;
         --stage-lyrics-outline-color: #050505;
