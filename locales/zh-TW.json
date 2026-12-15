@@ -1052,5 +1052,6 @@
   "host.failed_cleared": "已清除失敗項",
   "host.reset_party": "重設派對",
   "host.confirm_reset_party": "重設派對？將清空佇列、最近播放和失敗的歌曲。目前歌曲會繼續播放。",
-  "host.party_reset": "派對已重設！"
+  "host.party_reset": "派對已重設！",
+  "stage.reaction_summary": "{count} 個互動"
 }

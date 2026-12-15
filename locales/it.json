@@ -1052,5 +1052,6 @@
   "host.failed_cleared": "Canzoni non riuscite cancellate",
   "host.reset_party": "Ricomincia la festa",
   "host.confirm_reset_party": "Ricominciare la festa? Coda, brani recenti e non riusciti verranno cancellati. La canzone in corso continua.",
-  "host.party_reset": "Festa ricominciata!"
+  "host.party_reset": "Festa ricominciata!",
+  "stage.reaction_summary": "{count} reazioni"
 }

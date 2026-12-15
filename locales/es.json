@@ -1052,5 +1052,6 @@
   "host.failed_cleared": "Canciones fallidas borradas",
   "host.reset_party": "Reiniciar fiesta",
   "host.confirm_reset_party": "¿Reiniciar la fiesta? Se borran la cola, lo reproducido recientemente y las fallidas. La canción actual sigue sonando.",
-  "host.party_reset": "¡Fiesta reiniciada!"
+  "host.party_reset": "¡Fiesta reiniciada!",
+  "stage.reaction_summary": "{count} reacciones"
 }

@@ -1052,5 +1052,6 @@
   "host.failed_cleared": "Échecs effacés",
   "host.reset_party": "Réinitialiser la soirée",
   "host.confirm_reset_party": "Réinitialiser la soirée ? La file, l'historique récent et les échecs seront effacés. La chanson en cours continue.",
-  "host.party_reset": "Soirée réinitialisée !"
+  "host.party_reset": "Soirée réinitialisée !",
+  "stage.reaction_summary": "{count} réactions"
 }
