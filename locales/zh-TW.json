@@ -1056,5 +1056,6 @@
   "stage.reaction_summary": "{count} 個互動",
   "queue.song_position": "歌曲進度",
   "queue.skip_to_lyrics": "跳到歌詞",
-  "stage.lyrics_line_behavior_two_line": "經典雙行"
+  "stage.lyrics_line_behavior_two_line": "經典雙行",
+  "queue.lyrics_move": "歌詞上/下移動（本曲）"
 }

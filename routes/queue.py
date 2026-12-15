@@ -766,7 +766,7 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
 
                 command = payload.get("command")
                 source = payload.get("source", "unknown")
-                if command not in {"play", "pause", "skip", "seek", "seek_relative", "resync", "set_vocals_enabled", "set_vocals_volume", "set_pitch", "set_tempo", "set_lyrics_offset", "set_lyrics_enabled", "set_background_media_enabled", "apply_lyrics_settings", "set_xmas_theme"}:
+                if command not in {"play", "pause", "skip", "seek", "seek_relative", "resync", "set_vocals_enabled", "set_vocals_volume", "set_pitch", "set_tempo", "set_lyrics_offset", "set_lyrics_enabled", "set_background_media_enabled", "apply_lyrics_settings", "set_xmas_theme", "toggle_lyrics_position"}:
                     await manager.send_personal_message(
                         {
                             "type": "error",
@@ -1106,6 +1106,9 @@ async def websocket_endpoint(websocket: WebSocket, db: Session = Depends(get_db)
                         )
                         continue
                     await manager.set_stage_lyrics_enabled(lyrics_enabled=lyrics_enabled, source=source)
+                elif command == "toggle_lyrics_position":
+                    # The stage remembers the per-song position itself; this isn't a playback change.
+                    await manager.broadcast_stage_control_command(command=command, source=source)
                 else:
                     await manager.broadcast_stage_control_command(command=command, source=source)
                     await manager.set_stage_paused(is_paused=(command == "pause"), source=source)

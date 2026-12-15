@@ -7,6 +7,7 @@ const STAGE_QR_STORAGE_KEY = "karaoke.stage.qrDisplay";
 const STAGE_DISPLAY_ID_STORAGE_KEY = "karaoke.stage.displayId";
 const STAGE_DISPLAY_NAME_STORAGE_KEY = "karaoke.stage.displayName";
 const STAGE_IOS_VOCALS_WARNING_STORAGE_KEY = "karaoke.stage.iosVocalsWarningDismissed";
+const STAGE_SONG_LYRICS_POSITION_STORAGE_KEY = "karaoke.stage.lyricsPositionBySong";
 const STAGE_QR_DEFAULT_SIZE = 320;
 const STAGE_QR_MIN_SIZE = 128;
 const STAGE_QR_MAX_SIZE = 640;
@@ -956,6 +957,41 @@ function setLyricsEnabled(enabled) {
     }
 }
 
+function readSongLyricsPositions() {
+    try {
+        const stored = JSON.parse(window.localStorage?.getItem(STAGE_SONG_LYRICS_POSITION_STORAGE_KEY) || "{}");
+        return stored && typeof stored === "object" ? stored : {};
+    } catch (_) {
+        return {};
+    }
+}
+
+function applySongLyricsPosition() {
+    const mediaId = currentItem?.media_id;
+    stageLyrics.setPositionOverride(mediaId != null ? readSongLyricsPositions()[mediaId] || null : null);
+}
+
+function toggleSongLyricsPosition() {
+    const mediaId = currentItem?.media_id;
+    if (mediaId == null) {
+        return;
+    }
+    const positions = readSongLyricsPositions();
+    const basePosition = stageLyrics.getSettingsSnapshot().position;
+    const next = stageLyrics.getEffectivePosition() === "top" ? "bottom" : "top";
+    if (next === basePosition) {
+        delete positions[mediaId];
+    } else {
+        positions[mediaId] = next;
+    }
+    try {
+        window.localStorage?.setItem(STAGE_SONG_LYRICS_POSITION_STORAGE_KEY, JSON.stringify(positions));
+    } catch (_) {
+        // Still apply for this session.
+    }
+    stageLyrics.setPositionOverride(next === basePosition ? null : next);
+}
+
 function setBackgroundMediaEnabled(enabled) {
     stageLyrics.applySettingsObject({
         ...stageLyrics.getSettingsSnapshot(),
@@ -1670,6 +1706,7 @@ async function applyCurrentPlaybackItem(item) {
     }
     currentItem = item || null;
     currentItemId = nextItemId;
+    applySongLyricsPosition();
     setLyricsOffset(Number(item?.lyrics_offset_ms) || 0);
     currentPrimaryKind = nextMediaKind;
     currentPrimarySrc = nextMediaSrc;
@@ -3003,6 +3040,9 @@ function connectStageWebSocket(force = false) {
                 const command = message?.data?.command;
                 if (command === "apply_lyrics_settings") {
                     await applyRemoteLyricsSettings(message?.data || {});
+                    return;
+                } else if (command === "toggle_lyrics_position") {
+                    toggleSongLyricsPosition();
                     return;
                 } else if (command === "set_background_media_enabled") {
                     const nextEnabled = message?.data?.background_media_enabled;

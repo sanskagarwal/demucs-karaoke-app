@@ -1056,5 +1056,6 @@
   "stage.reaction_summary": "{count} reazioni",
   "queue.song_position": "Posizione nel brano",
   "queue.skip_to_lyrics": "Vai al testo",
-  "stage.lyrics_line_behavior_two_line": "Due righe classiche"
+  "stage.lyrics_line_behavior_two_line": "Due righe classiche",
+  "queue.lyrics_move": "Sposta testo su/giù (questo brano)"
 }

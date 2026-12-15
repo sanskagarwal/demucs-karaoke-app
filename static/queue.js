@@ -70,6 +70,7 @@ const stageRemoteTempoDownBtn = document.getElementById('stage-remote-tempo-down
 const stageRemoteTempoUpBtn = document.getElementById('stage-remote-tempo-up-btn');
 const stageRemoteTempoValue = document.getElementById('stage-remote-tempo-value');
 const stageRemoteLyricsOffsetDownBtn = document.getElementById('stage-remote-lyrics-offset-down-btn');
+const stageRemoteLyricsPositionBtn = document.getElementById('stage-remote-lyrics-position-btn');
 const stageRemoteLyricsOffsetUpBtn = document.getElementById('stage-remote-lyrics-offset-up-btn');
 const stageRemoteLyricsOffsetValue = document.getElementById('stage-remote-lyrics-offset-value');
 const stageRemoteLyricsAutoBadge = document.getElementById('stage-remote-lyrics-auto-badge');
@@ -2779,6 +2780,7 @@ function updateStageRemoteKeyTempoUi() {
     stageRemoteLyricsAutoBadge?.classList.toggle('hidden', !stageRemoteLyricsAuto);
     if (stageRemoteLyricsOffsetDownBtn) stageRemoteLyricsOffsetDownBtn.disabled = isDisabled || stageRemoteLyricsOffsetMs <= -LYRICS_OFFSET_LIMIT_MS;
     if (stageRemoteLyricsOffsetUpBtn) stageRemoteLyricsOffsetUpBtn.disabled = isDisabled || stageRemoteLyricsOffsetMs >= LYRICS_OFFSET_LIMIT_MS;
+    if (stageRemoteLyricsPositionBtn) stageRemoteLyricsPositionBtn.disabled = isDisabled;
 }
 
 function sendStageKeyTempoCommand(command, payload) {
@@ -2814,6 +2816,11 @@ function nudgeStageRemoteLyricsOffset(deltaMs) {
     sendStageKeyTempoCommand('set_lyrics_offset', { lyrics_offset_ms: next });
 }
 stageRemoteLyricsOffsetDownBtn?.addEventListener('click', () => nudgeStageRemoteLyricsOffset(-LYRICS_OFFSET_STEP_MS));
+stageRemoteLyricsPositionBtn?.addEventListener('click', () => {
+    if (!queueWebSocket?.send({ type: 'stage_command', data: { command: 'toggle_lyrics_position', source: 'queue' }, timestamp: Date.now() })) {
+        alert(t('queue.stage_offline'));
+    }
+});
 stageRemoteLyricsOffsetUpBtn?.addEventListener('click', () => nudgeStageRemoteLyricsOffset(LYRICS_OFFSET_STEP_MS));
 
 function setStageRemoteLyricsStatus(message) {

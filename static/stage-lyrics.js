@@ -162,6 +162,7 @@ class StageLyricsController {
     this.lineGhostCleanupTimer = null;
     this.breakLabel = null;
     this.twoLineShown = new Set();
+    this.positionOverride = null;
 
     this.backgroundImage?.addEventListener("error", () => this.handleBackgroundMediaError());
     this.backgroundVideo?.addEventListener("error", () => this.handleBackgroundMediaError());
@@ -1203,12 +1204,28 @@ class StageLyricsController {
     this.overlay.style.setProperty("--stage-lyrics-outline-color", this.settings.outlineColor);
     this.overlay.style.setProperty("--stage-lyrics-outline-width", `${this.settings.outlineWidth}px`);
     this.overlay.style.setProperty("--stage-lyrics-backdrop-opacity", `${this.settings.backdropOpacityPct / 100}`);
-    this.overlay.classList.toggle("stage-lyrics-overlay--bottom", this.settings.position === "bottom");
+    const position = this.getEffectivePosition();
+    this.overlay.classList.toggle("stage-lyrics-overlay--bottom", position === "bottom");
+    this.overlay.classList.toggle("stage-lyrics-overlay--top", position === "top");
     this.overlay.dataset.animation = this.reducedMotion ? "none" : this.settings.animation;
     this.overlay.dataset.lineBehavior = this.settings.lineBehavior;
     this.applyBackgroundSettings();
     void this.ensureFontStackLoaded(fontFamily);
     this.renderWindow();
+  }
+
+  getEffectivePosition() {
+    return this.positionOverride || this.settings.position;
+  }
+
+  /** Per-song override (e.g. the video has lyrics burned in at the bottom). */
+  setPositionOverride(position) {
+    const next = ["top", "bottom", "center"].includes(position) ? position : null;
+    if (next === this.positionOverride) {
+      return;
+    }
+    this.positionOverride = next;
+    this.applySettings();
   }
 
   applyBackgroundSettings() {

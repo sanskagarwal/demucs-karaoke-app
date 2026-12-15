@@ -848,6 +848,12 @@
         transform: none;
     }
 
+    .stage-lyrics-overlay--top:not(.stage-lyrics-overlay--cdg) {
+        top: clamp(3rem, 12cqh, 9rem);
+        bottom: auto;
+        transform: none;
+    }
+
     .stage-lyrics-overlay--cdg {
         top: 0;
         bottom: 0;

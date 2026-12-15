@@ -168,6 +168,9 @@
                                 <span class="material-symbols-outlined text-lg">add</span>
                             </button>
                         </div>
+                        <button id="stage-remote-lyrics-position-btn" type="button" class="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-full bg-surface-container-high px-3 text-[11px] font-bold text-on-surface transition-all hover:brightness-110 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 sm:text-xs" disabled>
+                            <span class="material-symbols-outlined text-base">swap_vert</span>{{ t('queue.lyrics_move') }}
+                        </button>
                         {% if can_edit_queue %}
                         <div id="stage-remote-lyrics-fix" class="hidden"><div class="flex items-center justify-between gap-2 px-1">
                                 <span id="stage-remote-lyrics-fix-status" class="min-w-0 truncate text-[11px] font-bold text-on-surface-variant sm:text-xs">{{ t('queue.lyrics_wrong') }}</span>
