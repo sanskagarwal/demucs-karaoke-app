@@ -69,11 +69,28 @@ test('bracketed backing vocals are marked, whole-line brackets are not', () => {
     assert.deepEqual([...lyrics.findAsideWordIndexes(words('open (never closed'))], []);
 });
 
-test('saved v2 settings keep size but move to the new layout defaults', () => {
-    const lyrics = loadController({
+test('saved v2/v3 settings keep size but move to the scroll layout', () => {
+    const fromV2 = loadController({
         karaoke_stage_lyrics_settings_v2: JSON.stringify({sizeVw: 3.2, lineBehavior: 'rolling', animation: 'fade'}),
     });
-    assert.equal(lyrics.settings.sizeVw, 3.2);
-    assert.equal(lyrics.settings.lineBehavior, 'two_line');
-    assert.equal(lyrics.settings.animation, 'crop');
+    assert.equal(fromV2.settings.sizeVw, 3.2);
+    assert.equal(fromV2.settings.lineBehavior, 'rolling_scroll');
+    assert.equal(fromV2.settings.animation, 'crop');
+
+    const fromV3 = loadController({
+        karaoke_stage_lyrics_settings_v3: JSON.stringify({sizeVw: 5, lineBehavior: 'two_line', previousLines: 1, nextLines: 2}),
+    });
+    assert.deepEqual(
+        [fromV3.settings.sizeVw, fromV3.settings.lineBehavior, fromV3.settings.previousLines, fromV3.settings.nextLines],
+        [5, 'rolling_scroll', 0, 1],
+    );
+});
+
+test('looks change layout fields only and ignore unknown names', () => {
+    const lyrics = loadController();
+    lyrics.applySettingsObject = (settings) => { lyrics.settings = lyrics.normalizeSettings(settings); return true; };
+    lyrics.settings = {...lyrics.settings, textColor: '#ff0000'};
+    assert.equal(lyrics.applyLook('big'), true);
+    assert.deepEqual([lyrics.settings.sizeVw, lyrics.settings.textColor], [6, '#ff0000']);
+    assert.equal(lyrics.applyLook('toString'), false);
 });

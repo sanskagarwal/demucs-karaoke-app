@@ -6,9 +6,30 @@
  * settings so the already-large stage script stays manageable.
  */
 class StageLyricsController {
-  static STORAGE_KEY = "karaoke_stage_lyrics_settings_v3";
-  static PREVIOUS_STORAGE_KEY = "karaoke_stage_lyrics_settings_v2";
-  static LEGACY_STORAGE_KEY = "karaoke_stage_lyrics_settings_v1";
+  static STORAGE_KEY = "karaoke_stage_lyrics_settings_v4";
+  // Older saved settings keep everything except the layout fields each version replaced.
+  static OLDER_STORAGE_KEYS = [
+    ["karaoke_stage_lyrics_settings_v3", ["lineBehavior", "previousLines", "nextLines", "neighborLineScalePct", "neighborLineOpacityPct"]],
+    ["karaoke_stage_lyrics_settings_v2", ["lineBehavior", "previousLines", "nextLines", "neighborLineScalePct", "neighborLineOpacityPct", "animation"]],
+    ["karaoke_stage_lyrics_settings_v1", ["lineBehavior", "previousLines", "nextLines", "neighborLineScalePct", "neighborLineOpacityPct", "animation", "sizeVw", "position"]],
+  ];
+
+  // One-tap looks from the phone Remote. All scroll: the sung line stays on top
+  // and the next line slides up into its place.
+  static LOOKS = {
+    normal: {
+      lineBehavior: "rolling_scroll", previousLines: 0, nextLines: 1, sizeVw: 4.0, lineWidthPct: 85,
+      neighborLineScalePct: 80, neighborLineOpacityPct: 70, backdropOpacityPct: 30, outlineWidth: 5,
+    },
+    small: {
+      lineBehavior: "rolling_scroll", previousLines: 0, nextLines: 1, sizeVw: 3.4, lineWidthPct: 85,
+      neighborLineScalePct: 75, neighborLineOpacityPct: 55, backdropOpacityPct: 0, outlineWidth: 4,
+    },
+    big: {
+      lineBehavior: "rolling_scroll", previousLines: 0, nextLines: 1, sizeVw: 6.0, lineWidthPct: 92,
+      neighborLineScalePct: 75, neighborLineOpacityPct: 70, backdropOpacityPct: 40, outlineWidth: 6,
+    },
+  };
   // Around intros, instrumental breaks and outros: show lyrics this long before the
   // next line starts, and keep them this long after the current line ends.
   static LEAD_SECONDS = 3;
@@ -82,15 +103,15 @@ class StageLyricsController {
     sizeVw: 4.0,
     lineWidthPct: 85,
     lineGapVw: 0.8,
-    neighborLineScalePct: 60,
-    neighborLineOpacityPct: 60,
+    neighborLineScalePct: 80,
+    neighborLineOpacityPct: 70,
     textColor: "#fff8df",
     activeColor: "#ffd84f",
     outlineColor: "#050505",
     outlineWidth: 5,
-    previousLines: 1,
-    nextLines: 2,
-    lineBehavior: "two_line",
+    previousLines: 0,
+    nextLines: 1,
+    lineBehavior: "rolling_scroll",
     animation: "crop",
     backgroundMediaEnabled: true,
     backgroundMediaPath: "",
@@ -1044,19 +1065,15 @@ class StageLyricsController {
     try {
       const stored = window.localStorage?.getItem(StageLyricsController.STORAGE_KEY);
       if (!stored) {
-        // v3 switched to the two-line layout with a smooth sweep; v2 made lyrics
-        // smaller and moved them to the bottom. Keep everything else.
-        const previous = window.localStorage?.getItem(StageLyricsController.PREVIOUS_STORAGE_KEY);
-        const legacy = previous ? null : window.localStorage?.getItem(StageLyricsController.LEGACY_STORAGE_KEY);
-        if (!previous && !legacy) {
-          return { ...StageLyricsController.DEFAULT_SETTINGS };
+        for (const [key, replacedFields] of StageLyricsController.OLDER_STORAGE_KEYS) {
+          const older = window.localStorage?.getItem(key);
+          if (older) {
+            const rest = JSON.parse(older);
+            replacedFields.forEach((field) => delete rest[field]);
+            return this.normalizeSettings({ ...StageLyricsController.DEFAULT_SETTINGS, ...rest });
+          }
         }
-        const { lineBehavior: _lines, animation: _animation, ...rest } = JSON.parse(previous || legacy);
-        if (legacy) {
-          delete rest.sizeVw;
-          delete rest.position;
-        }
-        return this.normalizeSettings({ ...StageLyricsController.DEFAULT_SETTINGS, ...rest });
+        return { ...StageLyricsController.DEFAULT_SETTINGS };
       }
       return this.normalizeSettings({
         ...StageLyricsController.DEFAULT_SETTINGS,
@@ -1153,6 +1170,13 @@ class StageLyricsController {
     } catch (_) {
       this.setStatus(this.t("stage.lyrics_settings_save_failed"));
     }
+  }
+
+  applyLook(name) {
+    const look = Object.prototype.hasOwnProperty.call(StageLyricsController.LOOKS, name)
+      ? StageLyricsController.LOOKS[name]
+      : null;
+    return look ? this.applySettingsObject({ ...this.settings, ...look }) : false;
   }
 
   getSettingsSnapshot() {

@@ -1057,5 +1057,9 @@
   "queue.song_position": "Posición de la canción",
   "queue.skip_to_lyrics": "Saltar a la letra",
   "stage.lyrics_line_behavior_two_line": "Dos líneas clásicas",
-  "queue.lyrics_move": "Mover letra arriba/abajo (esta canción)"
+  "queue.lyrics_move": "Mover letra arriba/abajo (esta canción)",
+  "queue.lyrics_look": "Letra",
+  "queue.lyrics_look_small": "Pequeña",
+  "queue.lyrics_look_normal": "Normal",
+  "queue.lyrics_look_big": "Grande"
 }

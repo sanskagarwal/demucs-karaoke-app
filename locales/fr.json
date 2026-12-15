@@ -1057,5 +1057,9 @@
   "queue.song_position": "Position dans la chanson",
   "queue.skip_to_lyrics": "Aller aux paroles",
   "stage.lyrics_line_behavior_two_line": "Deux lignes classiques",
-  "queue.lyrics_move": "Déplacer les paroles haut/bas (ce titre)"
+  "queue.lyrics_move": "Déplacer les paroles haut/bas (ce titre)",
+  "queue.lyrics_look": "Paroles",
+  "queue.lyrics_look_small": "Petit",
+  "queue.lyrics_look_normal": "Normal",
+  "queue.lyrics_look_big": "Grand"
 }

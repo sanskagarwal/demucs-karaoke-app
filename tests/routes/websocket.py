@@ -466,6 +466,25 @@ def test_websocket_toggle_lyrics_position_reaches_stage_without_touching_playbac
             assert receive_non_ping(stage_socket)["data"]["command"] == "set_background_media_enabled"
 
 
+def test_websocket_set_lyrics_look_validates_and_reaches_stage(client):
+    authenticate_admin_client(client)
+    with client.websocket_connect("/api/queue/ws") as sender:
+        assert sender.receive_json()["type"] == "connected"
+        subscribe_websocket(sender, "queue")
+        with client.websocket_connect("/api/queue/ws") as stage_socket:
+            assert stage_socket.receive_json()["type"] == "connected"
+            register_stage_websocket(stage_socket, "stage-tv", "TV")
+            receive_non_ping(sender)
+
+            sender.send_json({"type": "stage_command", "data": {"command": "set_lyrics_look", "look": "huge"}})
+            assert receive_non_ping(sender)["type"] == "error"
+
+            sender.send_json({"type": "stage_command", "data": {"command": "set_lyrics_look", "look": "big"}})
+            command = receive_non_ping(stage_socket)
+            assert command["data"]["command"] == "set_lyrics_look"
+            assert command["data"]["look"] == "big"
+
+
 def test_websocket_presence_join_update_and_leave(client):
     """Presence lifecycle events should broadcast to other queue viewers."""
     with client.websocket_connect("/api/queue/ws") as first:

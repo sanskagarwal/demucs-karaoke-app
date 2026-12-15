@@ -3041,6 +3041,9 @@ function connectStageWebSocket(force = false) {
                 if (command === "apply_lyrics_settings") {
                     await applyRemoteLyricsSettings(message?.data || {});
                     return;
+                } else if (command === "set_lyrics_look") {
+                    stageLyrics.applyLook(message?.data?.look);
+                    return;
                 } else if (command === "toggle_lyrics_position") {
                     toggleSongLyricsPosition();
                     return;

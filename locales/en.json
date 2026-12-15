@@ -1057,5 +1057,9 @@
   "queue.song_position": "Song position",
   "queue.skip_to_lyrics": "Skip to lyrics",
   "stage.lyrics_line_behavior_two_line": "Classic two-line",
-  "queue.lyrics_move": "Move lyrics up/down (this song)"
+  "queue.lyrics_move": "Move lyrics up/down (this song)",
+  "queue.lyrics_look": "Lyrics",
+  "queue.lyrics_look_small": "Small",
+  "queue.lyrics_look_normal": "Normal",
+  "queue.lyrics_look_big": "Big"
 }

@@ -71,6 +71,7 @@ const stageRemoteTempoUpBtn = document.getElementById('stage-remote-tempo-up-btn
 const stageRemoteTempoValue = document.getElementById('stage-remote-tempo-value');
 const stageRemoteLyricsOffsetDownBtn = document.getElementById('stage-remote-lyrics-offset-down-btn');
 const stageRemoteLyricsPositionBtn = document.getElementById('stage-remote-lyrics-position-btn');
+const stageRemoteLyricsLookBtns = Array.from(document.querySelectorAll('[data-lyrics-look]'));
 const stageRemoteLyricsOffsetUpBtn = document.getElementById('stage-remote-lyrics-offset-up-btn');
 const stageRemoteLyricsOffsetValue = document.getElementById('stage-remote-lyrics-offset-value');
 const stageRemoteLyricsAutoBadge = document.getElementById('stage-remote-lyrics-auto-badge');
@@ -2781,6 +2782,7 @@ function updateStageRemoteKeyTempoUi() {
     if (stageRemoteLyricsOffsetDownBtn) stageRemoteLyricsOffsetDownBtn.disabled = isDisabled || stageRemoteLyricsOffsetMs <= -LYRICS_OFFSET_LIMIT_MS;
     if (stageRemoteLyricsOffsetUpBtn) stageRemoteLyricsOffsetUpBtn.disabled = isDisabled || stageRemoteLyricsOffsetMs >= LYRICS_OFFSET_LIMIT_MS;
     if (stageRemoteLyricsPositionBtn) stageRemoteLyricsPositionBtn.disabled = isDisabled;
+    stageRemoteLyricsLookBtns.forEach((btn) => { btn.disabled = isDisabled; });
 }
 
 function sendStageKeyTempoCommand(command, payload) {
@@ -2816,6 +2818,15 @@ function nudgeStageRemoteLyricsOffset(deltaMs) {
     sendStageKeyTempoCommand('set_lyrics_offset', { lyrics_offset_ms: next });
 }
 stageRemoteLyricsOffsetDownBtn?.addEventListener('click', () => nudgeStageRemoteLyricsOffset(-LYRICS_OFFSET_STEP_MS));
+stageRemoteLyricsLookBtns.forEach((btn) => btn.addEventListener('click', () => {
+    const look = btn.dataset.lyricsLook;
+    if (!queueWebSocket?.send({ type: 'stage_command', data: { command: 'set_lyrics_look', look, source: 'queue' }, timestamp: Date.now() })) {
+        alert(t('queue.stage_offline'));
+        return;
+    }
+    stageRemoteLyricsLookBtns.forEach((other) => other.classList.toggle('ring-2', other === btn));
+    stageRemoteLyricsLookBtns.forEach((other) => other.classList.toggle('ring-primary', other === btn));
+}));
 stageRemoteLyricsPositionBtn?.addEventListener('click', () => {
     if (!queueWebSocket?.send({ type: 'stage_command', data: { command: 'toggle_lyrics_position', source: 'queue' }, timestamp: Date.now() })) {
         alert(t('queue.stage_offline'));

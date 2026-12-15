@@ -1057,5 +1057,9 @@
   "queue.song_position": "歌曲進度",
   "queue.skip_to_lyrics": "跳到歌詞",
   "stage.lyrics_line_behavior_two_line": "經典雙行",
-  "queue.lyrics_move": "歌詞上/下移動（本曲）"
+  "queue.lyrics_move": "歌詞上/下移動（本曲）",
+  "queue.lyrics_look": "歌詞",
+  "queue.lyrics_look_small": "小",
+  "queue.lyrics_look_normal": "標準",
+  "queue.lyrics_look_big": "大"
 }
