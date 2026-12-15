@@ -48,3 +48,22 @@ def is_junk_lyrics(lyrics: str | None) -> bool:
     """True when nothing but credits, metadata headers or an instrumental marker remains."""
     lines = lyric_content_lines(lyrics)
     return all(any(marker in line.lower() for marker in _INSTRUMENTAL_MARKERS) for line in lines)
+
+
+def _is_unreadable_letter(ch: str) -> bool:
+    cp = ord(ch)
+    return (
+        0x0600 <= cp <= 0x06FF or 0x0750 <= cp <= 0x077F or 0xFB50 <= cp <= 0xFEFF  # Arabic / Urdu
+        or 0x3040 <= cp <= 0x30FF  # Japanese kana
+        or 0x3400 <= cp <= 0x9FFF or 0xF900 <= cp <= 0xFAFF  # CJK ideographs
+        or 0x1100 <= cp <= 0x11FF or 0x3130 <= cp <= 0x318F or 0xAC00 <= cp <= 0xD7AF  # Hangul
+    )
+
+
+def is_unreadable_script(lyrics: str | None, *, max_share: float = 0.3) -> bool:
+    """True when many letters are in a script the party can't read and we can't romanize (CJK, Arabic, ...)."""
+    letters = [ch for line in lyric_content_lines(lyrics) for ch in line if ch.isalpha()]
+    if not letters:
+        return False
+    unreadable = sum(1 for ch in letters if _is_unreadable_letter(ch))
+    return unreadable / len(letters) > max_share

@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from config import settings
-from services.hinglish_service import contains_devanagari, romanize_devanagari
+from services.hinglish_service import contains_indic, romanize_indic
 from services.lyrics_inference import YouTubeTitleInferrer
 from services.lyrics_provider_loader import load_custom_lyrics_providers
 from services.lyrics_provider_config import (
@@ -52,7 +52,10 @@ class LyricsService:
             lastfm_api_key=settings.lastfm_api_key
         )
         self._uses_runtime_provider_settings = providers is None
-        self._resolver = LyricsResolver(normalize=self._normalize_provider_result)
+        self._resolver = LyricsResolver(
+            normalize=self._normalize_provider_result,
+            reject_unreadable_scripts=settings.lyrics_reject_unreadable_scripts,
+        )
         if providers is not None:
             self.providers = providers
             return
@@ -234,16 +237,16 @@ class LyricsService:
 
     @staticmethod
     def _romanize_hindi_payload(payload: LyricsPayload) -> LyricsPayload:
-        if not contains_devanagari(payload.lyrics) and not any(
-            contains_devanagari(alternative.lyrics) for alternative in payload.alternatives
+        if not contains_indic(payload.lyrics) and not any(
+            contains_indic(alternative.lyrics) for alternative in payload.alternatives
         ):
             return payload
-        logger.info("Romanizing Hindi lyrics to Hinglish provider=%s", payload.provider)
+        logger.info("Romanizing Indic lyrics to Hinglish provider=%s", payload.provider)
         return replace(
             payload,
-            lyrics=romanize_devanagari(payload.lyrics),
+            lyrics=romanize_indic(payload.lyrics),
             alternatives=tuple(
-                replace(alternative, lyrics=romanize_devanagari(alternative.lyrics))
+                replace(alternative, lyrics=romanize_indic(alternative.lyrics))
                 for alternative in payload.alternatives
             ),
         )

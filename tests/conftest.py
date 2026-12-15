@@ -22,12 +22,17 @@ def fast_websocket_heartbeat():
     original_queue_party_mode = settings.queue_party_mode
     original_lyrics_auto_transcribe = settings.lyrics_auto_transcribe
     original_download_prefetch_enabled = settings.download_prefetch_enabled
+    original_reject_unreadable_scripts = settings.lyrics_reject_unreadable_scripts
+    original_netease_enabled = settings.lyrics_provider_netease_enabled
     # Most tests cover per-owner permissions; party-mode tests opt in explicitly.
     settings.queue_party_mode = False
     # Auto lyrics calls the Demucs host; its tests opt in explicitly.
     settings.lyrics_auto_transcribe = False
     # Prefetch runs real yt-dlp downloads in background threads; its tests opt in.
     settings.download_prefetch_enabled = False
+    # Upstream provider tests use Chinese lyrics and NetEase defaults.
+    settings.lyrics_reject_unreadable_scripts = False
+    settings.lyrics_provider_netease_enabled = True
     settings.ws_heartbeat_interval = 1
     settings.ytdlp_video_codec = ""
     settings.ffmpeg_audio_codec = ""
@@ -42,6 +47,8 @@ def fast_websocket_heartbeat():
         settings.queue_party_mode = original_queue_party_mode
         settings.lyrics_auto_transcribe = original_lyrics_auto_transcribe
         settings.download_prefetch_enabled = original_download_prefetch_enabled
+        settings.lyrics_reject_unreadable_scripts = original_reject_unreadable_scripts
+        settings.lyrics_provider_netease_enabled = original_netease_enabled
 
 
 @pytest.fixture(autouse=True)

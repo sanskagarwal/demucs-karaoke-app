@@ -132,7 +132,7 @@ class Settings(BaseSettings):
     ytdlp_video_resolution: str = "1080"
     ytdlp_video_codec: str = "avc"
     concurrent_ytdlp_search_enabled: bool = False
-    lyrics_provider_netease_enabled: bool = True
+    lyrics_provider_netease_enabled: bool = False
     lyrics_provider_lrclib_enabled: bool = True
     lyrics_provider_betterlyrics_enabled: bool = False
     lyrics_provider_binilyrics_enabled: bool = False
@@ -143,8 +143,10 @@ class Settings(BaseSettings):
     lyrics_provider_primary: str = "musixmatch"
     # JSON list of {"name", "enabled"} in fallback order; empty = discovery order.
     lyrics_provider_order: str = ""
-    # Convert Devanagari (Hindi) lyrics to romanized Hinglish for display and alignment.
+    # Convert Indic-script lyrics (Hindi, Punjabi, Telugu, Tamil, Malayalam, ...) to Hinglish-style Latin text.
     lyrics_romanize_hindi: bool = True
+    # Skip provider lyrics mostly in scripts we can't romanize (Chinese, Japanese, Korean, Urdu/Arabic).
+    lyrics_reject_unreadable_scripts: bool = True
     # When no lyrics are found, transcribe the vocals stem (MLX Whisper on the Demucs host) and align that.
     lyrics_auto_transcribe: bool = True
     # Party mode: every guest may reorder, remove, play-now and control the stage for any queue item.

@@ -128,6 +128,28 @@ def test_resolver_skips_credit_only_result_and_uses_next_provider():
     assert trace.skipped["netease"] == "junk"
 
 
+def test_resolver_skips_lyrics_in_unreadable_script_when_enabled():
+    """A fuzzy match on a messy title once returned a Korean song for a Hindi one."""
+    class _Korean(_Provider):
+        async def fetch(self, inferred_song, **_kwargs):
+            payload = await super().fetch(inferred_song)
+            return LyricsPayload(
+                lyrics="[00:01.00]날아가 날아가\n[00:04.00]너에게로 날아가",
+                is_synced=True,
+                provider=payload.provider,
+                inferred_song=inferred_song,
+                provider_score=200.0,
+            )
+
+    korean = _Korean("netease")
+    real = _Provider("lrclib", score=10.0)
+
+    payload, trace = _resolve(_plan(korean, real, primary="netease"), reject_unreadable_scripts=True)
+
+    assert payload.provider == "lrclib"
+    assert trace.skipped["netease"] == "script"
+
+
 def test_resolver_runs_fallbacks_in_waves_and_stops_when_good_enough():
     providers = [_Provider(f"p{i}", score=50.0) for i in range(5)]
     providers[1].score = 130.0

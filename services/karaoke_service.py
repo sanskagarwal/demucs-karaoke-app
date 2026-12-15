@@ -17,7 +17,7 @@ from config import settings
 from models import MediaItem, ProcessingTask, ProcessingTaskStatus, QueueItem
 from services.demucs_client import DemucsClient
 from services.download_prefetch import download_prefetcher
-from services.hinglish_service import romanize_devanagari
+from services.hinglish_service import romanize_indic
 from services.media_naming import build_media_stem
 from services.processing_task_service import processing_task_service, task_execution_coordinator
 from services.queue_service import QueueService
@@ -556,7 +556,7 @@ class KaraokeService:
             if not text:
                 continue
             if settings.lyrics_romanize_hindi:
-                text = romanize_devanagari(text)
+                text = romanize_indic(text)
             minutes, seconds = divmod(max(0.0, float(segment.get("start") or 0.0)), 60)
             lines.append(f"[{int(minutes):02d}:{seconds:05.2f}]{text}")
         return "\n".join(lines)

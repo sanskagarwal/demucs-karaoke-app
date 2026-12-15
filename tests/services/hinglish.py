@@ -1,5 +1,5 @@
 from .common import *
-from services.hinglish_service import romanize_devanagari, romanize_word
+from services.hinglish_service import romanize_devanagari, romanize_indic, romanize_word
 
 
 def test_romanize_word_uses_everyday_hinglish_spelling():
@@ -78,3 +78,22 @@ def test_resolve_lyrics_romanizes_hindi_when_enabled(tmp_path):
 def test_resolve_lyrics_keeps_devanagari_when_disabled(tmp_path):
     payload = _resolve_with_custom_provider(tmp_path, "[00:01.00]तुम ही हो", romanize=False)
     assert payload.lyrics == "[00:01.00]तुम ही हो"
+
+
+@pytest.mark.parametrize(
+    ("native", "expected"),
+    [
+        ("ఇటు రావే నా గాజు బొమ్మా", "Itu raave na gaaju bomma"),  # Telugu keeps final vowels
+        ("ਸੱਜਣਾ ਵੇ ਸੱਜਣਾ", "Sajjana ve sajjana"),  # Gurmukhi addak doubles the consonant
+        ("എന്റെ കണ്ണിൽ ഇഷ്ടമാണ്", "Ente kannil ishtamaanu"),  # Malayalam nt cluster, chillu, final u
+        ("ஓடி பாட்டு", "Odi paattu"),  # Tamil soft consonants, geminates stay hard
+        ("ವರಾಹ ರೂಪಂ", "Varaaha roopam"),  # Kannada final anusvara
+    ],
+)
+def test_romanize_indic_other_scripts(native, expected):
+    assert romanize_indic(native) == expected
+
+
+def test_resolve_lyrics_romanizes_telugu(tmp_path):
+    payload = _resolve_with_custom_provider(tmp_path, "[00:23.13]ఇటు రావే నా గాజు బొమ్మా", romanize=True)
+    assert payload.lyrics == "[00:23.13]Itu raave na gaaju bomma"

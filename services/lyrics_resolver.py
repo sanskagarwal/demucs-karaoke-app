@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from typing import Callable, Optional, Sequence
 
 from services.lyrics_provider_config import ProviderPlan, ProviderPlanEntry
-from services.lyrics_quality import is_junk_lyrics
+from services.lyrics_quality import is_junk_lyrics, is_unreadable_script
 from services.lyrics_types import InferredSong, LyricsPayload, LyricsProvider
 from services.lyrics_upgrades import LyricsUpgrader, default_upgraders
 from services import rate_limit
@@ -106,8 +106,10 @@ class LyricsResolver:
         concurrency: int = FALLBACK_CONCURRENCY,
         good_enough_score: float = GOOD_ENOUGH_SCORE,
         clock: Callable[[], float] = time.monotonic,
+        reject_unreadable_scripts: bool = False,
     ):
         self._normalize = normalize
+        self._reject_unreadable_scripts = reject_unreadable_scripts
         self._upgraders = list(upgraders) if upgraders is not None else default_upgraders()
         self._concurrency = max(1, int(concurrency))
         self._good_enough_score = good_enough_score
@@ -230,6 +232,10 @@ class LyricsResolver:
         if is_junk_lyrics(payload.lyrics):
             trace.skipped[entry.name] = "junk"
             logger.info("Ignoring non-lyrics result provider=%s title=%r", entry.name, inferred_song.title)
+            return None
+        if self._reject_unreadable_scripts and is_unreadable_script(payload.lyrics):
+            trace.skipped[entry.name] = "script"
+            logger.info("Ignoring lyrics in an unreadable script provider=%s title=%r", entry.name, inferred_song.title)
             return None
         # Validate per candidate so winner selection only counts usable word timing.
         alternatives = validate_alternatives(payload.alternatives)
