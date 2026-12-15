@@ -764,12 +764,15 @@ def test_media_management_page_sorts_by_views_and_offers_library_filters(client)
             MediaItem(title="Zzz Hit", media_path="/media/z.mp4", view_count=2_500_000,
                       duration_seconds=200, language="telugu", is_christmas=True,
                       metadata_checked_at=utc_now()),
+            MediaItem(title="Mmm Hindi Hit", media_path="/media/m.mp4", view_count=1_000_000,
+                      duration_seconds=210, language="hindi", metadata_checked_at=utc_now()),
         ])
         db.commit()
 
     html = client.get("/media").text
 
-    assert html.index("Zzz Hit") < html.index("Aaa Quiet")
+    # Hindi views are boosted 3x, so 1M Hindi views outrank 2.5M Telugu views.
+    assert html.index("Mmm Hindi Hit") < html.index("Zzz Hit") < html.index("Aaa Quiet")
     assert 'data-cap-filter="lang:hindi"' in html
     assert 'data-cap-filter="lang:south"' in html
     assert 'data-cap-filter="lang:english"' not in html

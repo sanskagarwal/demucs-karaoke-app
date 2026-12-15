@@ -1061,7 +1061,7 @@ function compareRows(a, b, mode) {
     if (mode === "newest") {
         return (b.dataset.created || "").localeCompare(a.dataset.created || "") || byTitle;
     }
-    return (Number(b.dataset.views) || 0) - (Number(a.dataset.views) || 0) || byTitle;
+    return (Number(b.dataset.popularity) || 0) - (Number(a.dataset.popularity) || 0) || byTitle;
 }
 
 function applySort() {

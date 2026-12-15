@@ -177,6 +177,7 @@
             data-lyrics-kind="{{ item.lyrics_kind or '' }}"
             data-missing="{{ 'true' if is_missing else 'false' }}"
             data-views="{{ item.view_count or 0 }}"
+            data-popularity="{{ item.popularity or 0 }}"
             data-created="{{ item.created_at.isoformat() if item.created_at else '' }}"
             data-language="{{ item.language or '' }}"
             data-language-group="{{ item.language_group }}"

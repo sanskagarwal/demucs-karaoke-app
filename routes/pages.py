@@ -453,7 +453,7 @@ def media_management_page(request: Request, db: Session = Depends(get_db)):
     media_items = sorted(
         media_library_service.list_media_items(db),
         key=lambda item: (
-            -(item.get("view_count") or 0),
+            -(item.get("popularity") or 0),
             (item.get("title") or "").casefold(),
             item.get("id") or 0,
         ),

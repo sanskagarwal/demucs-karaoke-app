@@ -70,6 +70,17 @@ def language_group(language: str | None) -> str:
     return language or ""
 
 
+# Hindi songs have far fewer YouTube views than global English hits, so the
+# Popular sort boosts them enough to mix in without simply ranking them first.
+HINDI_POPULARITY_BOOST = 3
+
+
+def popularity_score(view_count: int | None, language: str | None) -> int:
+    """Sort key for the Songs page "Popular" order."""
+    views = view_count or 0
+    return views * HINDI_POPULARITY_BOOST if language == "hindi" else views
+
+
 def is_christmas_song(title: str | None, artist: str | None = None) -> bool:
     return bool(_CHRISTMAS_RE.search(f"{title or ''} {artist or ''}"))
 
