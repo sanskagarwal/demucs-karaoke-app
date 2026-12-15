@@ -1,4 +1,5 @@
 """HTML page routes."""
+import logging
 import socket
 import threading
 from pathlib import Path
@@ -17,6 +18,7 @@ from models import MediaItem, PlayHistory, QueueItem, QueueStatus, utc_now
 from routes.auth import get_admin_user
 from services.queue_service import QueueService
 from services.media_library_service import MediaLibraryService
+from services.media_metadata_service import LANGUAGE_LABELS, media_metadata_service
 from services.media_trim_service import MediaTrimService
 from services.processing_task_service import processing_task_service
 from services.runtime_settings_service import RuntimeSettingsService
@@ -38,6 +40,7 @@ from services.i18n_service import (
 )
 from config import settings
 
+logger = logging.getLogger(__name__)
 router = APIRouter(tags=["pages"])
 templates = Jinja2Templates(directory="templates")
 queue_service = QueueService()
@@ -123,6 +126,19 @@ templates.env.globals["static_asset_url"] = static_asset_url
 templates.env.globals["is_active_path"] = is_active_path
 templates.env.globals["docs_url"] = docs_url
 templates.env.filters["public_url"] = app_url
+
+
+def compact_count(value) -> str:
+    """1234567 -> '1.2M' for view counts."""
+    number = int(value or 0)
+    for size, suffix in ((1_000_000_000, "B"), (1_000_000, "M"), (1_000, "K")):
+        if number >= size:
+            text = f"{number / size:.1f}".rstrip("0").rstrip(".")
+            return f"{text}{suffix}"
+    return str(number)
+
+
+templates.env.filters["compact_count"] = compact_count
 
 
 @pass_context
@@ -426,12 +442,21 @@ async def host_page(request: Request, db: Session = Depends(get_db)):
 
 
 @router.get("/media", response_class=HTMLResponse)
-async def media_management_page(request: Request, db: Session = Depends(get_db)):
+def media_management_page(request: Request, db: Session = Depends(get_db)):
     """Song library: everyone can browse and queue; admins also edit/delete."""
     is_admin = get_admin_user(request, db) is not None
+    try:
+        media_metadata_service.fill_missing(db)
+    except Exception:
+        logger.exception("Library metadata fill failed")
+        db.rollback()
     media_items = sorted(
         media_library_service.list_media_items(db),
-        key=lambda item: ((item.get("title") or "").casefold(), item.get("id") or 0),
+        key=lambda item: (
+            -(item.get("view_count") or 0),
+            (item.get("title") or "").casefold(),
+            item.get("id") or 0,
+        ),
     )
     queued_media_ids = {
         media_id
@@ -471,6 +496,7 @@ async def media_management_page(request: Request, db: Session = Depends(get_db))
             "task_items": task_items,
             "queued_media_ids": queued_media_ids,
             "sung_media_ids": sung_media_ids,
+            "language_options": list(LANGUAGE_LABELS.items()),
         },
     )
 

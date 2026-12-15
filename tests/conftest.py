@@ -24,6 +24,7 @@ def fast_websocket_heartbeat():
     original_download_prefetch_enabled = settings.download_prefetch_enabled
     original_reject_unreadable_scripts = settings.lyrics_reject_unreadable_scripts
     original_netease_enabled = settings.lyrics_provider_netease_enabled
+    original_youtube_api_key = settings.youtube_api_key
     # Most tests cover per-owner permissions; party-mode tests opt in explicitly.
     settings.queue_party_mode = False
     # Auto lyrics calls the Demucs host; its tests opt in explicitly.
@@ -33,6 +34,8 @@ def fast_websocket_heartbeat():
     # Upstream provider tests use Chinese lyrics and NetEase defaults.
     settings.lyrics_reject_unreadable_scripts = False
     settings.lyrics_provider_netease_enabled = True
+    # Library view counts call the YouTube Data API; its tests opt in.
+    settings.youtube_api_key = ""
     settings.ws_heartbeat_interval = 1
     settings.ytdlp_video_codec = ""
     settings.ffmpeg_audio_codec = ""
@@ -49,6 +52,7 @@ def fast_websocket_heartbeat():
         settings.download_prefetch_enabled = original_download_prefetch_enabled
         settings.lyrics_reject_unreadable_scripts = original_reject_unreadable_scripts
         settings.lyrics_provider_netease_enabled = original_netease_enabled
+        settings.youtube_api_key = original_youtube_api_key
 
 
 @pytest.fixture(autouse=True)

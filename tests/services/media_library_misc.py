@@ -390,3 +390,58 @@ def test_media_thumbnail_service_uses_embedded_art_extraction_for_audio(tmp_path
         assert called == ["embedded:album-track.mp3"]
     finally:
         settings.cache_path = original_cache
+
+
+def test_guess_language_uses_script_then_romanized_words():
+    from services.media_metadata_service import guess_language, language_group
+
+    assert guess_language(title="ఇదే ఇదే", artist="", file_stem="", lyrics_text="") == "telugu"
+    english = "you and the love of my life baby i'm with you " * 4
+    assert guess_language(title="Song", artist="", file_stem="", lyrics_text=english) == "english"
+    hindi = "tum hi ho ab tum hi ho zindagi meri dil mera tera pyaar hai " * 3
+    assert guess_language(title="Tum Hi Ho", artist="", file_stem="", lyrics_text=hindi) == "hindi"
+    assert guess_language(title="Song", artist="", file_stem="", lyrics_text="la la") is None
+    assert language_group("malayalam") == "south"
+
+
+def test_fill_missing_sets_duration_language_christmas_and_views(db_session, tmp_path, monkeypatch):
+    from services import media_metadata_service as module
+
+    monkeypatch.setattr(settings, "media_path", tmp_path)
+    monkeypatch.setattr(settings, "youtube_api_key", "test-key")
+    (tmp_path / "xmas.mp4").write_bytes(b"x")
+    (tmp_path / "xmas.json").write_text(
+        json.dumps([{"text": "I don't want a lot for Christmas, there is just one thing I need"}] * 5),
+        encoding="utf-8",
+    )
+    item = MediaItem(
+        title="All I Want For Christmas Is You",
+        artist="Mariah Carey",
+        youtube_id="yXQViqx6GMY",
+        media_path="/media/xmas.mp4",
+        lyrics_path="/media/xmas.json",
+    )
+    db_session.add(item)
+    db_session.commit()
+
+    calls = []
+
+    def fake_get(url, params=None, timeout=None):
+        calls.append(params["id"])
+        return httpx.Response(
+            200,
+            json={"items": [{"id": "yXQViqx6GMY", "statistics": {"viewCount": "1500000000"}}]},
+            request=httpx.Request("GET", url),
+        )
+
+    monkeypatch.setattr(module.httpx, "get", fake_get)
+    service = module.MediaMetadataService(ffmpeg=Mock(probe_media=Mock(return_value={"duration": 241.4})))
+
+    assert service.fill_missing(db_session) == 1
+    db_session.refresh(item)
+    assert (item.duration_seconds, item.language, item.is_christmas, item.view_count) == (
+        241, "english", True, 1_500_000_000
+    )
+    # Nothing left to fill, so no more probes or API calls.
+    assert service.fill_missing(db_session) == 0
+    assert calls == ["yXQViqx6GMY"]

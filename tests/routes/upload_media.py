@@ -754,6 +754,49 @@ def test_media_page_is_a_simple_sorted_song_list_for_guests(client):
     assert html.count('data-marker="sung"') == 1
 
 
+def test_media_management_page_sorts_by_views_and_offers_library_filters(client):
+    from models import utc_now
+
+    with TestingSessionLocal() as db:
+        db.add_all([
+            MediaItem(title="Aaa Quiet", media_path="/media/a.mp4", view_count=10,
+                      duration_seconds=185, language="hindi", metadata_checked_at=utc_now()),
+            MediaItem(title="Zzz Hit", media_path="/media/z.mp4", view_count=2_500_000,
+                      duration_seconds=200, language="telugu", is_christmas=True,
+                      metadata_checked_at=utc_now()),
+        ])
+        db.commit()
+
+    html = client.get("/media").text
+
+    assert html.index("Zzz Hit") < html.index("Aaa Quiet")
+    assert 'data-cap-filter="lang:hindi"' in html
+    assert 'data-cap-filter="lang:south"' in html
+    assert 'data-cap-filter="lang:english"' not in html
+    assert 'data-cap-filter="christmas"' in html
+    assert 'id="media-sort-select"' in html
+    assert "3:05" in html and "2.5M views" in html and ">Telugu<" in html
+
+
+def test_media_tags_endpoint_is_admin_only_and_validates(client):
+    with TestingSessionLocal() as db:
+        item = MediaItem(title="Song", media_path="/media/song.mp4")
+        db.add(item)
+        db.commit()
+        item_id = item.id
+
+    assert client.put(f"/api/media/{item_id}/tags", json={"language": "tamil"}).status_code in (401, 403)
+    authenticate_admin_client(client)
+    assert client.put(f"/api/media/{item_id}/tags", json={"language": "klingon"}).status_code == 400
+    response = client.put(
+        f"/api/media/{item_id}/tags", json={"language": "tamil", "is_christmas": True}
+    )
+    assert response.status_code == 200
+    with TestingSessionLocal() as db:
+        saved = db.get(MediaItem, item_id)
+        assert (saved.language, saved.is_christmas) == ("tamil", True)
+
+
 def test_media_management_page_loads(client):
     """Test media management page renders."""
     response = client.get("/media")

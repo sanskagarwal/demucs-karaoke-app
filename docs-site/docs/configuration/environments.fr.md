@@ -54,6 +54,7 @@ Les variables suivantes configurent l'application principale FastAPI.
 | --- | --- | --- |
 | `MUSIXMATCH_TOKEN` | empty | Musixmatch token used by the lyrics provider. |
 | `LASTFM_API_KEY` | empty | Clé API Last.fm facultative, utilisée comme source supplémentaire pour deviner le titre et l'artiste. À partir du 1er décembre 2026, les clés ne fonctionnent qu'avec Last.fm Pro ; une clé rejetée est ignorée et les autres sources continuent de fonctionner. |
+| `YOUTUBE_API_KEY` | empty | Optional YouTube Data API v3 key. Fills view counts for the Songs page "Popular" sort; without it songs sort by title. |
 | `LRCLIB_API_URL` | `https://lrclib.net` | Base URL for the LRCLIB lyrics provider. |
 | `LRCLIB_APP_ID` | empty | Identifiant facultatif d'une [application LRCLIB enregistrée](https://lrclib.net/developers). Augmente la limite de débit LRCLIB. |
 | `LRCLIB_API_KEY` | empty | Clé API facultative d'une application LRCLIB côté serveur (« Server-side »). Augmente la limite de débit bien davantage. Gardez-la secrète. Si LRCLIB rejette l'identifiant ou la clé, l'application journalise un avertissement et continue sans eux. |

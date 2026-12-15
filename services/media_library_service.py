@@ -6,6 +6,7 @@ from sqlalchemy import case, func
 from sqlalchemy.orm import Session
 
 from models import MediaItem, ProcessingTask
+from services.media_metadata_service import language_group, language_label
 from services.media_thumbnail_service import MediaThumbnailService
 from services.queue_service import QueueService
 from services.task_stream_service import task_stream_manager
@@ -110,6 +111,13 @@ class MediaLibraryService:
             "has_multi_track": bool(item.vocals_path and item.vocals_path.strip()),
             "has_lyrics": bool(item.lyrics_path and item.lyrics_path.strip()),
             "lyrics_kind": lyrics_kind,
+            "view_count": item.view_count,
+            "duration_seconds": item.duration_seconds,
+            "language": item.language,
+            "language_label": language_label(item.language),
+            "language_group": language_group(item.language),
+            "is_christmas": bool(item.is_christmas),
+            "created_at": item.created_at,
             "task_id": task.id if task else None,
             "task_status": task.status if task else None,
             "task_stage": task.stage if task else None,

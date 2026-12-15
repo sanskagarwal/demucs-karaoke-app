@@ -112,6 +112,8 @@ class Settings(BaseSettings):
     lyrics_ttml_storage_url: str = "https://lyrics-storage.binimum.org"
     lyrics_ttml_upgrade_timeout_seconds: float = 3.0
     lastfm_api_key: str = ""
+    # Optional YouTube Data API v3 key; fills library view counts for "Popular" sort.
+    youtube_api_key: str = ""
     # Online metadata fallback for uncertain YouTube title parses (env only).
     metadata_inference_online: bool = True
     metadata_inference_budget_seconds: float = 3.0

@@ -118,6 +118,12 @@ class MediaItem(Base):
     lyrics_offset_ms = Column(Integer, nullable=False, default=0, server_default="0")
     lyrics_auto = Column(Boolean, nullable=False, default=False, server_default="0")
     lyrics_hidden = Column(Boolean, nullable=False, default=False, server_default="0")
+    # Library browsing metadata, filled by media_metadata_service.
+    view_count = Column(Integer, nullable=True)
+    duration_seconds = Column(Integer, nullable=True)
+    language = Column(String, nullable=True)
+    is_christmas = Column(Boolean, nullable=False, default=False, server_default="0")
+    metadata_checked_at = Column(DateTime, nullable=True)
     created_at = Column(DateTime, default=utc_now, nullable=False)
     updated_at = Column(
         DateTime, default=utc_now, onupdate=utc_now, nullable=False

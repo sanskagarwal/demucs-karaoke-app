@@ -25,6 +25,7 @@ from models import (
     normalize_line_processing_settings,
 )
 from routes.auth import require_admin_user
+from services.media_metadata_service import media_metadata_service
 from services.cdg_transcode_service import CdgTranscodeError, CdgTranscodeService
 from services.media_library_maintenance_service import (
     MediaItemDeleteConflictError,
@@ -941,6 +942,31 @@ def delete_media_item(
         logger.exception("Failed to delete media item media_id=%s", item_id)
         raise HTTPException(status_code=500, detail=str(exc)) from exc
     return {"status": "ok", "summary": summary}
+
+
+@router.put("/{item_id}/tags")
+def update_media_tags(
+    item_id: int,
+    payload: dict,
+    db: Session = Depends(get_db),
+    _admin=Depends(require_admin_user),
+):
+    """Set a song's language and Christmas tag (Songs page filters)."""
+    language = payload.get("language") or None
+    is_christmas = payload.get("is_christmas", False)
+    if language is not None and not isinstance(language, str):
+        raise HTTPException(status_code=400, detail="language must be a string or null")
+    if not isinstance(is_christmas, bool):
+        raise HTTPException(status_code=400, detail="is_christmas must be a boolean")
+    try:
+        item = media_metadata_service.set_tags(
+            db, item_id, language=language, is_christmas=is_christmas
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if item is None:
+        raise HTTPException(status_code=404, detail=f"Media item not found: {item_id}")
+    return {"id": item.id, "language": item.language, "is_christmas": bool(item.is_christmas)}
 
 
 @router.patch("/{item_id}")

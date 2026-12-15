@@ -54,6 +54,7 @@ Docker Compose 文件会通过其中的 `environment:` 部分直接提供一些�
 | --- | --- | --- |
 | `MUSIXMATCH_TOKEN` | 空 | 歌词提供商使用的 Musixmatch token。 |
 | `LASTFM_API_KEY` | 空 | 可选的 Last.fm API key，作为猜测歌曲名和艺人的额外来源。从 2026 年 12 月 1 日起，只有 Last.fm Pro 用户的 key 才能使用；如果 key 被拒绝，应用会跳过它，其他来源仍会继续工作。 |
+| `YOUTUBE_API_KEY` | empty | Optional YouTube Data API v3 key. Fills view counts for the Songs page "Popular" sort; without it songs sort by title. |
 | `LRCLIB_API_URL` | `https://lrclib.net` | LRCLIB 歌词提供商的基础 URL。 |
 | `LRCLIB_APP_ID` | 空 | 已[注册的 LRCLIB 应用](https://lrclib.net/developers)的可选 app ID。可提高 LRCLIB 的速率限制。 |
 | `LRCLIB_API_KEY` | 空 | LRCLIB 服务端应用的可选 API key。可大幅提高速率限制。请妥善保管此密钥。如果 LRCLIB 拒绝该 ID 或 key，应用会记录警告并继续运行，不使用这些凭据。 |

@@ -271,6 +271,15 @@ def _ensure_media_items_columns(bind_engine=None):
         statements.append(
             "ALTER TABLE media_items ADD COLUMN lyrics_hidden BOOLEAN NOT NULL DEFAULT 0"
         )
+    for name, ddl in (
+        ("view_count", "INTEGER"),
+        ("duration_seconds", "INTEGER"),
+        ("language", "VARCHAR"),
+        ("is_christmas", "BOOLEAN NOT NULL DEFAULT 0"),
+        ("metadata_checked_at", "DATETIME"),
+    ):
+        if name not in columns:
+            statements.append(f"ALTER TABLE media_items ADD COLUMN {name} {ddl}")
     if not statements:
         return
 

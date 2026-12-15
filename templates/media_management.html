@@ -39,10 +39,27 @@
                 autocomplete="off"
             />
         </div>
-        <div class="flex gap-2">
-            <button type="button" data-cap-filter="all" class="media-cap-filter rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">{{ t('media.all') }}</button>
-            <button type="button" data-cap-filter="multi" class="media-cap-filter rounded-full border border-white/10 px-3 py-1.5 text-xs font-bold text-on-surface-variant">{{ t('media.karaoke_ready') }}</button>
-            <button type="button" data-cap-filter="lyrics" class="media-cap-filter rounded-full border border-white/10 px-3 py-1.5 text-xs font-bold text-on-surface-variant">{{ t('common.lyrics') }}</button>
+        {% set library_groups = media_items|map(attribute='language_group')|select|unique|list %}
+        {% set has_christmas = media_items|selectattr('is_christmas')|list|length > 0 %}
+        <div class="flex items-center gap-2">
+            <div class="flex min-w-0 flex-1 gap-2 overflow-x-auto pb-1 [scrollbar-width:none]">
+                <button type="button" data-cap-filter="all" class="media-cap-filter shrink-0 rounded-full border border-primary/30 bg-primary/10 px-3 py-1.5 text-xs font-bold text-primary">{{ t('media.all') }}</button>
+                {% for group, label in [('hindi', 'Hindi'), ('english', 'English'), ('punjabi', 'Punjabi'), ('south', t('media.filter_south'))] %}
+                {% if group in library_groups %}
+                <button type="button" data-cap-filter="lang:{{ group }}" class="media-cap-filter shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-xs font-bold text-on-surface-variant">{{ label }}</button>
+                {% endif %}
+                {% endfor %}
+                {% if has_christmas %}
+                <button type="button" data-cap-filter="christmas" class="media-cap-filter shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-xs font-bold text-on-surface-variant">🎄 {{ t('media.filter_christmas') }}</button>
+                {% endif %}
+                <button type="button" data-cap-filter="not-sung" class="media-cap-filter shrink-0 rounded-full border border-white/10 px-3 py-1.5 text-xs font-bold text-on-surface-variant">{{ t('media.filter_not_sung') }}</button>
+            </div>
+            <label class="sr-only" for="media-sort-select">{{ t('media.sort_label') }}</label>
+            <select id="media-sort-select" class="h-8 shrink-0 rounded-full border border-white/10 bg-surface-container-high px-3 text-xs font-bold text-on-surface focus:outline-none">
+                <option value="popular">{{ t('media.sort_popular') }}</option>
+                <option value="az">{{ t('media.sort_az') }}</option>
+                <option value="newest">{{ t('media.sort_newest') }}</option>
+            </select>
         </div>
     </section>
 
@@ -159,6 +176,12 @@
             data-has-lyrics="{{ 'true' if item.has_lyrics else 'false' }}"
             data-lyrics-kind="{{ item.lyrics_kind or '' }}"
             data-missing="{{ 'true' if is_missing else 'false' }}"
+            data-views="{{ item.view_count or 0 }}"
+            data-created="{{ item.created_at.isoformat() if item.created_at else '' }}"
+            data-language="{{ item.language or '' }}"
+            data-language-group="{{ item.language_group }}"
+            data-christmas="{{ 'true' if item.is_christmas else 'false' }}"
+            data-sung="{{ 'true' if item.id in sung_media_ids else 'false' }}"
         >
             <div class="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-container-high">
                 {% if item.thumbnail %}
@@ -173,6 +196,16 @@
                 <p data-field="title" class="truncate text-sm font-bold text-on-surface">{{ item.title }}</p>
                 <p data-field="artist" class="truncate text-xs text-on-surface-variant">{{ item.artist or t('common.unknown_artist') }}</p>
                 <div class="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-[11px] font-bold leading-none">
+                    {% if item.duration_seconds %}
+                    <span data-field="duration" class="shrink-0 tabular-nums text-on-surface-variant">{{ item.duration_seconds // 60 }}:{{ '%02d' % (item.duration_seconds % 60) }}</span>
+                    {% endif %}
+                    {% if item.view_count %}
+                    <span data-field="views" class="shrink-0 text-on-surface-variant/80">{{ t('media.views', count=item.view_count|compact_count) }}</span>
+                    {% endif %}
+                    {% if item.is_christmas %}<span class="shrink-0" title="{{ t('media.christmas_song') }}">🎄</span>{% endif %}
+                    {% if item.language_group in ('south', 'punjabi') %}
+                    <span data-field="language" class="shrink-0 text-on-surface-variant">{{ item.language_label }}</span>
+                    {% endif %}
                     {% if is_missing %}
                     <span class="text-error">{{ t('common.missing') }}</span>
                     {% endif %}
@@ -373,6 +406,21 @@
                                             autocomplete="off"
                                         />
                                     </div>
+                                </div>
+                                <div class="flex items-end gap-3">
+                                    <div class="min-w-0 flex-1 space-y-1.5">
+                                        <label for="media-edit-language" class="ml-1 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant">{{ t('media.language') }}</label>
+                                        <select id="media-edit-language" class="h-12 w-full rounded-xl border-none bg-surface-container-highest/50 px-4 text-sm font-semibold text-on-surface ring-1 ring-white/5 focus:ring-2 focus:ring-primary/40">
+                                            <option value="">{{ t('media.language_unknown') }}</option>
+                                            {% for code, label in language_options %}
+                                            <option value="{{ code }}">{{ label }}</option>
+                                            {% endfor %}
+                                        </select>
+                                    </div>
+                                    <label class="flex h-12 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-surface-container-highest/30 px-3 text-xs font-semibold text-on-surface ring-1 ring-white/5">
+                                        <input id="media-edit-christmas" type="checkbox" class="h-4 w-4 accent-[#e11d48]" />
+                                        🎄 {{ t('media.christmas_song') }}
+                                    </label>
                                 </div>
                             </div>
 

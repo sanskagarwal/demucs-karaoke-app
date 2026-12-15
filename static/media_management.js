@@ -12,6 +12,8 @@ const editForm = document.getElementById("media-edit-form");
 const editItemIdInput = document.getElementById("media-edit-item-id");
 const editTitleInput = document.getElementById("media-edit-title");
 const editArtistInput = document.getElementById("media-edit-artist");
+const editLanguageSelect = document.getElementById("media-edit-language");
+const editChristmasCheckbox = document.getElementById("media-edit-christmas");
 const editRenameDiskCheckbox = document.getElementById("media-edit-rename-disk");
 const editAiToggle = document.getElementById("media-edit-ai-toggle");
 const editAiStatus = document.getElementById("media-edit-ai-status");
@@ -176,6 +178,8 @@ let activeEditLyricsLoadToken = 0;
 let activeEditLyricsLoadPromise = null;
 let activeEditInitialTitle = "";
 let activeEditInitialArtist = "";
+let activeEditInitialLanguage = "";
+let activeEditInitialChristmas = false;
 let activeEditInitialRenameOnDisk = true;
 let activeEditInitialAiChecked = false;
 let activeEditHasMulti = false;
@@ -1032,7 +1036,43 @@ function rowMatchesFilter(row, query, capabilityFilters) {
     if (capabilityFilters.has("lyrics") && !hasLyrics) {
         return false;
     }
+    if (capabilityFilters.has("christmas") && row.dataset.christmas !== "true") {
+        return false;
+    }
+    if (capabilityFilters.has("not-sung") && row.dataset.sung === "true") {
+        return false;
+    }
+    for (const filter of capabilityFilters) {
+        if (filter.startsWith("lang:") && row.dataset.languageGroup !== filter.slice(5)) {
+            return false;
+        }
+    }
     return true;
+}
+
+const SORT_STORAGE_KEY = "paraoke.songs.sort";
+const sortSelect = document.getElementById("media-sort-select");
+
+function compareRows(a, b, mode) {
+    const byTitle = (a.dataset.title || "").localeCompare(b.dataset.title || "");
+    if (mode === "az") {
+        return byTitle;
+    }
+    if (mode === "newest") {
+        return (b.dataset.created || "").localeCompare(a.dataset.created || "") || byTitle;
+    }
+    return (Number(b.dataset.views) || 0) - (Number(a.dataset.views) || 0) || byTitle;
+}
+
+function applySort() {
+    const list = document.getElementById("media-cards-list");
+    if (!list || !sortSelect) {
+        return;
+    }
+    const mode = sortSelect.value || "popular";
+    const rows = Array.from(list.querySelectorAll(".media-item-card"));
+    rows.sort((a, b) => compareRows(a, b, mode));
+    rows.forEach((row) => list.appendChild(row));
 }
 
 function applyFilters() {
@@ -1544,7 +1584,8 @@ function connectTaskStream() {
 
 function syncFilterButtonStyles() {
     filterButtons.forEach((button) => {
-        const active = activeCapabilityFilters.has(button.dataset.capFilter || "");
+        const filter = button.dataset.capFilter || "";
+        const active = filter === "all" ? activeCapabilityFilters.size === 0 : activeCapabilityFilters.has(filter);
         button.classList.toggle("bg-primary/10", active);
         button.classList.toggle("border-primary/30", active);
         button.classList.toggle("text-primary", active);
@@ -1560,6 +1601,11 @@ function setCapabilityFilter(nextFilter) {
     } else if (activeCapabilityFilters.has(nextFilter)) {
         activeCapabilityFilters.delete(nextFilter);
     } else {
+        if (nextFilter.startsWith("lang:")) {
+            Array.from(activeCapabilityFilters)
+                .filter((filter) => filter.startsWith("lang:"))
+                .forEach((filter) => activeCapabilityFilters.delete(filter));
+        }
         activeCapabilityFilters.add(nextFilter);
     }
     syncFilterButtonStyles();
@@ -1595,6 +1641,14 @@ function openEditModal(itemNode, { syncHistory = true } = {}) {
     activeEditLyricsIsCdg = isCdgLyricsPath(lyricsPath, lyricsKind);
     activeEditInitialTitle = currentTitle;
     activeEditInitialArtist = currentArtist;
+    activeEditInitialLanguage = String(itemNode.dataset.language || "");
+    activeEditInitialChristmas = itemNode.dataset.christmas === "true";
+    if (editLanguageSelect) {
+        editLanguageSelect.value = activeEditInitialLanguage;
+    }
+    if (editChristmasCheckbox) {
+        editChristmasCheckbox.checked = activeEditInitialChristmas;
+    }
     activeEditInitialRenameOnDisk = true;
     activeEditInitialAiChecked = false;
     if (editItemIdInput) {
@@ -1761,8 +1815,35 @@ async function saveEditModal(event) {
         !aiChanged &&
         !alignChanged &&
         !lyricsPayloadChanged;
+    const nextLanguage = editLanguageSelect?.value || "";
+    const nextChristmas = Boolean(editChristmasCheckbox?.checked);
+    const tagsChanged = Boolean(editLanguageSelect) && (
+        nextLanguage !== activeEditInitialLanguage || nextChristmas !== activeEditInitialChristmas
+    );
+    if (tagsChanged) {
+        try {
+            const tagsResponse = await fetch(appUrl(`/api/media/${Number(activeEditItemId)}/tags`), {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ language: nextLanguage || null, is_christmas: nextChristmas }),
+            });
+            if (!tagsResponse.ok) {
+                const error = await tagsResponse.json().catch(() => ({}));
+                throw new Error(error.detail || t("media.rename_failed"));
+            }
+        } catch (error) {
+            showToast(error instanceof Error ? error.message : t("media.rename_failed"));
+            return;
+        }
+    }
     if (noChanges) {
         closeEditModal();
+        if (tagsChanged) {
+            showToast(t("media.updated_title", { title: nextTitle }));
+            window.setTimeout(() => {
+                window.location.href = appUrl("/media");
+            }, 450);
+        }
         return;
     }
 
@@ -2199,6 +2280,28 @@ if (editRenameDiskCheckbox) {
 
 if (searchInput) {
     searchInput.addEventListener("input", applyFilters);
+}
+
+if (sortSelect) {
+    try {
+        const savedSort = window.localStorage.getItem(SORT_STORAGE_KEY);
+        if (savedSort && sortSelect.querySelector(`option[value="${savedSort}"]`)) {
+            sortSelect.value = savedSort;
+        }
+    } catch (_error) {
+        // Private mode: keep the default order.
+    }
+    if (sortSelect.value !== "popular") {
+        applySort();
+    }
+    sortSelect.addEventListener("change", () => {
+        try {
+            window.localStorage.setItem(SORT_STORAGE_KEY, sortSelect.value);
+        } catch (_error) {
+            // ignore
+        }
+        applySort();
+    });
 }
 
 filterButtons.forEach((button) => {

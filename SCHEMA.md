@@ -9,6 +9,11 @@ CREATE TABLE media_items (
     lyrics_path TEXT,
     vocals_path TEXT,
     missing INTEGER NOT NULL DEFAULT 0,
+    view_count INTEGER,              -- YouTube views (YOUTUBE_API_KEY), "Popular" sort
+    duration_seconds INTEGER,        -- ffprobe
+    language TEXT,                   -- hindi/english/punjabi/telugu/tamil/malayalam/kannada
+    is_christmas INTEGER NOT NULL DEFAULT 0,
+    metadata_checked_at DATETIME,    -- language/Christmas auto-guess ran once
     created_at DATETIME NOT NULL,
     updated_at DATETIME NOT NULL,
     last_scanned_at DATETIME
