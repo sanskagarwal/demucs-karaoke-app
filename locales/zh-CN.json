@@ -1046,5 +1046,11 @@
   "queue.xmas_decorations": "圣诞装饰",
   "queue.surprise_me": "随机来一首",
   "queue.surprise_added": "🎲 已添加：{title}",
-  "queue.surprise_none": "没有可选的新歌了"
+  "queue.surprise_none": "没有可选的新歌了",
+  "host.clear_failed": "清除失败项",
+  "host.confirm_clear_failed": "移除所有未能准备好的歌曲？",
+  "host.failed_cleared": "已清除失败项",
+  "host.reset_party": "重置派对",
+  "host.confirm_reset_party": "重置派对？将清空队列、最近播放和失败的歌曲。当前歌曲会继续播放。",
+  "host.party_reset": "派对已重置！"
 }

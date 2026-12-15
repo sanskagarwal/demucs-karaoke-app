@@ -1046,5 +1046,11 @@
   "queue.xmas_decorations": "Decorazioni natalizie",
   "queue.surprise_me": "Sorprendimi",
   "queue.surprise_added": "🎲 Aggiunta: {title}",
-  "queue.surprise_none": "Nessuna nuova canzone disponibile"
+  "queue.surprise_none": "Nessuna nuova canzone disponibile",
+  "host.clear_failed": "Cancella non riuscite",
+  "host.confirm_clear_failed": "Rimuovere tutte le canzoni che non è stato possibile preparare?",
+  "host.failed_cleared": "Canzoni non riuscite cancellate",
+  "host.reset_party": "Ricomincia la festa",
+  "host.confirm_reset_party": "Ricominciare la festa? Coda, brani recenti e non riusciti verranno cancellati. La canzone in corso continua.",
+  "host.party_reset": "Festa ricominciata!"
 }

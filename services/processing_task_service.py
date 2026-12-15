@@ -799,6 +799,19 @@ class ProcessingTaskService:
         await self._sync_queue_side_effects(db, task)
         return task
 
+    def finished_unsuccessfully_task_ids(self, db: Session) -> list[int]:
+        """Ids of failed or canceled tasks, oldest first."""
+        return [
+            task_id
+            for (task_id,) in db.query(ProcessingTask.id)
+            .filter(
+                ProcessingTask.status.in_(
+                    (ProcessingTaskStatus.FAILED.value, ProcessingTaskStatus.CANCELED.value)
+                )
+            )
+            .order_by(ProcessingTask.id)
+        ]
+
     async def delete_canceled_task(self, db: Session, task_id: int) -> dict[str, int | None]:
         """Delete a failed or canceled task and any orphaned rows it leaves behind."""
         task = self.get_task(db, task_id)

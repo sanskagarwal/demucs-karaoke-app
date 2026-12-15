@@ -1046,5 +1046,11 @@
   "queue.xmas_decorations": "聖誕裝飾",
   "queue.surprise_me": "隨機來一首",
   "queue.surprise_added": "🎲 已新增：{title}",
-  "queue.surprise_none": "沒有可選的新歌了"
+  "queue.surprise_none": "沒有可選的新歌了",
+  "host.clear_failed": "清除失敗項",
+  "host.confirm_clear_failed": "移除所有未能準備好的歌曲？",
+  "host.failed_cleared": "已清除失敗項",
+  "host.reset_party": "重設派對",
+  "host.confirm_reset_party": "重設派對？將清空佇列、最近播放和失敗的歌曲。目前歌曲會繼續播放。",
+  "host.party_reset": "派對已重設！"
 }

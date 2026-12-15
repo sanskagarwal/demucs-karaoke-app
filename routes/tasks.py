@@ -160,6 +160,24 @@ async def cancel_task(
     return processing_task_service.to_response(result)
 
 
+@router.post("/clear-failed")
+async def clear_failed_tasks(
+    db: Session = Depends(get_db),
+    _admin=Depends(require_admin_user),
+):
+    """Delete every failed or canceled task (and the queue rows they leave behind)."""
+    from services.websocket_manager import manager
+
+    removed = 0
+    for task_id in processing_task_service.finished_unsuccessfully_task_ids(db):
+        deleted = await processing_task_service.delete_canceled_task(db, task_id)
+        await task_stream_manager.clear_task(task_id)
+        if deleted.get("deleted_queue_item_id") is not None:
+            await manager.broadcast_queue_item_removed(int(deleted["deleted_queue_item_id"]))
+        removed += 1
+    return {"status": "cleared", "removed": removed}
+
+
 @router.delete("/{task_id}")
 async def delete_task(
     task_id: int,

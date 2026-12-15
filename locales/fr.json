@@ -1046,5 +1046,11 @@
   "queue.xmas_decorations": "Décorations de Noël",
   "queue.surprise_me": "Surprends-moi",
   "queue.surprise_added": "🎲 Ajoutée : {title}",
-  "queue.surprise_none": "Plus de nouvelles chansons"
+  "queue.surprise_none": "Plus de nouvelles chansons",
+  "host.clear_failed": "Effacer les échecs",
+  "host.confirm_clear_failed": "Retirer toutes les chansons qui n'ont pas pu être préparées ?",
+  "host.failed_cleared": "Échecs effacés",
+  "host.reset_party": "Réinitialiser la soirée",
+  "host.confirm_reset_party": "Réinitialiser la soirée ? La file, l'historique récent et les échecs seront effacés. La chanson en cours continue.",
+  "host.party_reset": "Soirée réinitialisée !"
 }

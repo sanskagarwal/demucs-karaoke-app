@@ -1046,5 +1046,11 @@
   "queue.xmas_decorations": "Decoración navideña",
   "queue.surprise_me": "Sorpréndeme",
   "queue.surprise_added": "🎲 Añadida: {title}",
-  "queue.surprise_none": "No quedan canciones nuevas"
+  "queue.surprise_none": "No quedan canciones nuevas",
+  "host.clear_failed": "Borrar fallidas",
+  "host.confirm_clear_failed": "¿Quitar todas las canciones que no se pudieron preparar?",
+  "host.failed_cleared": "Canciones fallidas borradas",
+  "host.reset_party": "Reiniciar fiesta",
+  "host.confirm_reset_party": "¿Reiniciar la fiesta? Se borran la cola, lo reproducido recientemente y las fallidas. La canción actual sigue sonando.",
+  "host.party_reset": "¡Fiesta reiniciada!"
 }

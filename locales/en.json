@@ -1046,5 +1046,11 @@
   "queue.xmas_decorations": "Christmas decorations",
   "queue.surprise_me": "Surprise me",
   "queue.surprise_added": "🎲 Added: {title}",
-  "queue.surprise_none": "No new songs left to pick"
+  "queue.surprise_none": "No new songs left to pick",
+  "host.clear_failed": "Clear failed",
+  "host.confirm_clear_failed": "Remove all songs that couldn't be prepared?",
+  "host.failed_cleared": "Failed songs cleared",
+  "host.reset_party": "Reset party",
+  "host.confirm_reset_party": "Reset the party? This clears the queue, recently played and failed songs. The song playing now keeps playing.",
+  "host.party_reset": "Party reset — fresh start!"
 }

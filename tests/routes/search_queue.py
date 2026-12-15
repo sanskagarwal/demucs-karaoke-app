@@ -1707,3 +1707,40 @@ def test_add_to_queue_auto_lyrics_resolves_lyrics_server_side(client, monkeypatc
     )
     assert plain.status_code == 200
     assert calls == []
+
+
+def test_clear_failed_tasks_is_admin_only_and_keeps_active_tasks(client):
+    """Host "Clear failed" removes failed/canceled tasks and their queue rows only."""
+    with TestingSessionLocal() as db:
+        media_item = MediaItem(title="Keep", file_stem="keep", media_path="/media/keep.mp4", missing=False)
+        db.add(media_item)
+        db.flush()
+        failed_queue_item = QueueItem(media_id=media_item.id, status=QueueStatus.FAILED, position=1000)
+        db.add(failed_queue_item)
+        db.flush()
+        for status, queue_item_id in (
+            (ProcessingTaskStatus.FAILED.value, failed_queue_item.id),
+            (ProcessingTaskStatus.CANCELED.value, None),
+            (ProcessingTaskStatus.PENDING.value, None),
+        ):
+            db.add(ProcessingTask(
+                task_type="media_karaoke",
+                source_kind="library_media",
+                target_media_item_id=media_item.id,
+                target_queue_item_id=queue_item_id,
+                status=status,
+                stage="queued",
+            ))
+        db.commit()
+
+    assert client.post("/api/tasks/clear-failed").status_code in (401, 403)
+
+    authenticate_admin_client(client)
+    response = client.post("/api/tasks/clear-failed")
+
+    assert response.status_code == 200
+    assert response.json() == {"status": "cleared", "removed": 2}
+    with TestingSessionLocal() as db:
+        assert [task.status for task in db.query(ProcessingTask)] == [ProcessingTaskStatus.PENDING.value]
+        assert db.query(QueueItem).count() == 0
+        assert db.query(MediaItem).count() == 1

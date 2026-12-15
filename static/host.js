@@ -22,6 +22,8 @@ const partyPrepSummary = document.getElementById('party-prep-summary');
 const partyPrepList = document.getElementById('party-prep-list');
 const clearQueueBtn = document.getElementById('host-clear-queue');
 const clearHistoryBtn = document.getElementById('host-clear-history');
+const clearFailedBtn = document.getElementById('host-clear-failed');
+const resetPartyBtn = document.getElementById('host-reset-party');
 const hostToast = document.getElementById('host-toast');
 const hostToastIcon = document.getElementById('host-toast-icon');
 const hostToastText = document.getElementById('host-toast-text');
@@ -319,6 +321,35 @@ clearHistoryBtn?.addEventListener('click', () => clearList(clearHistoryBtn, {
     method: 'DELETE',
     doneKey: 'host.history_cleared',
 }));
+
+clearFailedBtn?.addEventListener('click', async () => {
+    await clearList(clearFailedBtn, {
+        confirmKey: 'host.confirm_clear_failed',
+        url: `${TASKS_API}/clear-failed`,
+        method: 'POST',
+        doneKey: 'host.failed_cleared',
+    });
+    refreshProcessingLine();
+});
+
+// Reset = clear queue + recently played (the "sung tonight" markers) + failed tasks.
+resetPartyBtn?.addEventListener('click', async () => {
+    if (!window.confirm(t('host.confirm_reset_party'))) {
+        return;
+    }
+    resetPartyBtn.disabled = true;
+    try {
+        await requestJson(QUEUE_CLEAR_API, { method: 'POST' });
+        await requestJson(HISTORY_CLEAR_API, { method: 'DELETE' });
+        await requestJson(`${TASKS_API}/clear-failed`, { method: 'POST' });
+        showHostToast(t('host.party_reset'));
+    } catch (error) {
+        showHostToast(error.message, true);
+    } finally {
+        resetPartyBtn.disabled = false;
+        refreshProcessingLine();
+    }
+});
 
 document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
