@@ -889,8 +889,8 @@ def test_media_management_page_uses_database_rows(client):
     assert b"lyrics" in content
     assert b"synced" in content
 
-def test_media_management_page_shows_guest_task_controls_for_own_failed_task(client):
-    """Guests should see retry/delete controls for their own failed queue task."""
+def test_media_management_page_hides_task_panel_from_guests(client):
+    """The processing panel is admin-only; guests see failed songs in the queue instead."""
     client.cookies.set("karaoke_guest_id", "guest-owner")
     with TestingSessionLocal() as db:
         media = MediaItem(
@@ -929,10 +929,15 @@ def test_media_management_page_shows_guest_task_controls_for_own_failed_task(cli
     response = client.get("/media")
 
     assert response.status_code == 200
-    assert b'id="media-task-panel"' in response.content
-    assert b'data-action="retry-task"' in response.content
-    assert b'data-action="delete-task"' in response.content
-    assert b'data-action="cancel-task"' not in response.content
+    assert b'id="media-task-panel"' not in response.content
+    assert b'data-action="retry-task"' not in response.content
+
+    authenticate_admin_client(client)
+    content = client.get("/media").content
+    # Admins get the panel collapsed below the song list.
+    assert b'<details id="media-task-details"' in content
+    assert content.index(b'id="media-cards-list"') < content.index(b'id="media-task-panel"')
+    assert b'data-action="retry-task"' in content
 
 def test_media_management_page_shows_edit_controls_for_admin(client):
     """Admin media library should include edit and delete actions."""

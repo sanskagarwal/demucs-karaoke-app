@@ -948,6 +948,10 @@ function scrollTaskPanelIntoView() {
     if (!taskPanel) {
         return;
     }
+    const details = document.getElementById("media-task-details");
+    if (details) {
+        details.open = true;
+    }
     taskPanel.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 

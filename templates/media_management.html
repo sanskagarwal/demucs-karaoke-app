@@ -63,18 +63,97 @@
         </div>
     </section>
 
-            {% if is_admin or task_items %}
+    <section id="media-cards-list" class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
+        {% for item in media_items %}
+        {% set is_missing = item.status == "missing" %}
+        <article
+            class="media-item-card flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-surface-container-low p-2.5 {% if is_missing %}opacity-60{% endif %}"
+            data-item-id="{{ item.id }}"
+            data-title="{{ item.title|lower }}"
+            data-artist="{{ (item.artist or '')|lower }}"
+            data-media-path="{{ item.media_path }}"
+            data-lyrics-path="{{ item.lyrics_path or '' }}"
+            data-thumbnail="{{ item.thumbnail|public_url if item.thumbnail else app_url('/static/karaoke-icon.png') }}"
+            data-has-multi-track="{{ 'true' if item.has_multi_track else 'false' }}"
+            data-has-lyrics="{{ 'true' if item.has_lyrics else 'false' }}"
+            data-lyrics-kind="{{ item.lyrics_kind or '' }}"
+            data-missing="{{ 'true' if is_missing else 'false' }}"
+            data-views="{{ item.view_count or 0 }}"
+            data-popularity="{{ item.popularity or 0 }}"
+            data-created="{{ item.created_at.isoformat() if item.created_at else '' }}"
+            data-language="{{ item.language or '' }}"
+            data-language-group="{{ item.language_group }}"
+            data-christmas="{{ 'true' if item.is_christmas else 'false' }}"
+            data-sung="{{ 'true' if item.id in sung_media_ids else 'false' }}"
+        >
+            <div class="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-container-high">
+                {% if item.thumbnail %}
+                <img src="{{ item.thumbnail|public_url }}" alt="{{ item.title }} {{ t('media.cover') }}" class="h-full w-full object-cover" loading="lazy" decoding="async" />
+                {% else %}
+                <div class="flex h-full w-full items-center justify-center">
+                    <span class="material-symbols-outlined text-on-surface-variant">music_note</span>
+                </div>
+                {% endif %}
+            </div>
+            <div class="min-w-0 flex-1">
+                <p data-field="title" class="truncate text-sm font-bold text-on-surface">{{ item.title }}</p>
+                <p data-field="artist" class="truncate text-xs text-on-surface-variant">{{ item.artist or t('common.unknown_artist') }}</p>
+                <div class="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-[11px] font-bold leading-none">
+                    {% if item.duration_seconds %}
+                    <span data-field="duration" class="shrink-0 tabular-nums text-on-surface-variant">{{ item.duration_seconds // 60 }}:{{ '%02d' % (item.duration_seconds % 60) }}</span>
+                    {% endif %}
+                    {% if item.view_count %}
+                    <span data-field="views" class="shrink-0 text-on-surface-variant/80">{{ t('media.views', count=item.view_count|compact_count) }}</span>
+                    {% endif %}
+                    {% if item.is_christmas %}<span class="shrink-0" title="{{ t('media.christmas_song') }}">🎄</span>{% endif %}
+                    {% if item.language_group in ('south', 'punjabi') %}
+                    <span data-field="language" class="shrink-0 text-on-surface-variant">{{ item.language_label }}</span>
+                    {% endif %}
+                    {% if is_missing %}
+                    <span class="text-error">{{ t('common.missing') }}</span>
+                    {% endif %}
+                    <span data-multi-chip class="inline-flex items-center gap-0.5 text-secondary {% if not item.has_multi_track %}hidden{% endif %}" title="{{ t('media.karaoke_ready') }}"><span class="material-symbols-outlined text-sm leading-none">mic_off</span>{{ t('media.karaoke_short') }}</span>
+                    <span data-lyrics-chip="media" class="inline-flex items-center gap-0.5 text-primary {% if not item.has_lyrics %}hidden{% endif %}" title="{{ t('common.lyrics') }}"><span class="material-symbols-outlined text-sm leading-none">lyrics</span>{{ t('common.lyrics') }}</span>
+                    {% if item.id in queued_media_ids %}
+                    <span data-marker="in-queue" class="inline-flex items-center gap-0.5 text-tertiary"><span class="material-symbols-outlined text-sm leading-none">queue_music</span>{{ t('media.in_queue') }}</span>
+                    {% elif item.id in sung_media_ids %}
+                    <span data-marker="sung" class="inline-flex items-center gap-0.5 text-on-surface-variant"><span class="material-symbols-outlined text-sm leading-none">check</span>{{ t('media.sung_tonight') }}</span>
+                    {% endif %}
+                </div>
+            </div>
+            <div class="flex shrink-0 items-center gap-1">
+                {% if is_admin and not is_missing %}
+                <button type="button" data-action="edit" data-icon-only class="inline-flex h-9 w-9 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-high" title="{{ t('common.edit') }}" aria-label="{{ t('media.edit_media_details') }}">
+                    <span class="material-symbols-outlined text-[18px]">edit</span>
+                </button>
+                {% endif %}
+                {% if is_admin %}
+                <button type="button" data-action="delete" data-icon-only class="inline-flex h-9 w-9 items-center justify-center rounded-full text-error/80 hover:bg-error/10" title="{{ t('common.delete') }}" aria-label="{{ t('common.delete') }}">
+                    <span class="material-symbols-outlined text-[18px]">delete</span>
+                </button>
+                {% endif %}
+                <button type="button" data-action="add-to-queue" {% if is_missing %}disabled{% endif %} class="min-w-16 rounded-full bg-primary px-3 py-2 text-xs font-bold text-on-primary disabled:cursor-not-allowed disabled:opacity-60">{{ t('media.add_short') }}</button>
+            </div>
+        </article>
+        {% endfor %}
+    </section>
+    <p id="media-empty-state" class="{% if media_items %}hidden {% endif %}rounded-xl border border-white/10 bg-surface-container-low px-4 py-5 text-center text-sm text-on-surface-variant">{{ t('media.empty_filter') if media_items else t('media.empty_library') }}</p>
+    {% if is_admin %}
             <section
                 id="media-task-panel"
                 class="glass-card rounded-2xl border border-white/10 p-3 {% if not task_items %}hidden{% endif %}"
                 data-has-initial-tasks="{{ 'true' if task_items else 'false' }}"
             >
-                <div class="flex flex-col gap-3">
-                    <div>
-                        <p class="text-[11px] font-bold uppercase tracking-widest text-primary">{{ t('media.current_tasks') }}</p>
-                        <h3 class="mt-1 font-headline text-lg font-black tracking-tight text-on-surface">{{ t('media.processing_watch') }}</h3>
-                        <p class="mt-1 text-xs text-on-surface-variant">{{ t('media.processing_watch_detail') }}</p>
-                    </div>
+                <details id="media-task-details" class="group">
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-3">
+                        <span>
+                            <span class="block text-[11px] font-bold uppercase tracking-widest text-primary">{{ t('media.current_tasks') }}</span>
+                            <span class="mt-1 block font-headline text-lg font-black tracking-tight text-on-surface">{{ t('media.processing_watch') }}</span>
+                        </span>
+                        <span class="material-symbols-outlined text-on-surface-variant transition-transform group-open:rotate-180" aria-hidden="true">expand_more</span>
+                    </summary>
+                <div class="mt-3 flex flex-col gap-3">
+                    <p class="text-xs text-on-surface-variant">{{ t('media.processing_watch_detail') }}</p>
                     <div id="media-task-list" class="space-y-2">
                         {% for task in task_items %}
                         <article
@@ -158,84 +237,9 @@
                         <pre id="media-task-log-output" class="mt-3 max-h-52 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-background/60 p-3 text-[11px] leading-5 text-on-surface"></pre>
                     </section>
                 </div>
+                </details>
             </section>
-            {% endif %}
-
-    <section id="media-cards-list" class="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
-        {% for item in media_items %}
-        {% set is_missing = item.status == "missing" %}
-        <article
-            class="media-item-card flex min-w-0 items-center gap-3 rounded-xl border border-white/10 bg-surface-container-low p-2.5 {% if is_missing %}opacity-60{% endif %}"
-            data-item-id="{{ item.id }}"
-            data-title="{{ item.title|lower }}"
-            data-artist="{{ (item.artist or '')|lower }}"
-            data-media-path="{{ item.media_path }}"
-            data-lyrics-path="{{ item.lyrics_path or '' }}"
-            data-thumbnail="{{ item.thumbnail|public_url if item.thumbnail else app_url('/static/karaoke-icon.png') }}"
-            data-has-multi-track="{{ 'true' if item.has_multi_track else 'false' }}"
-            data-has-lyrics="{{ 'true' if item.has_lyrics else 'false' }}"
-            data-lyrics-kind="{{ item.lyrics_kind or '' }}"
-            data-missing="{{ 'true' if is_missing else 'false' }}"
-            data-views="{{ item.view_count or 0 }}"
-            data-popularity="{{ item.popularity or 0 }}"
-            data-created="{{ item.created_at.isoformat() if item.created_at else '' }}"
-            data-language="{{ item.language or '' }}"
-            data-language-group="{{ item.language_group }}"
-            data-christmas="{{ 'true' if item.is_christmas else 'false' }}"
-            data-sung="{{ 'true' if item.id in sung_media_ids else 'false' }}"
-        >
-            <div class="h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-surface-container-high">
-                {% if item.thumbnail %}
-                <img src="{{ item.thumbnail|public_url }}" alt="{{ item.title }} {{ t('media.cover') }}" class="h-full w-full object-cover" loading="lazy" decoding="async" />
-                {% else %}
-                <div class="flex h-full w-full items-center justify-center">
-                    <span class="material-symbols-outlined text-on-surface-variant">music_note</span>
-                </div>
-                {% endif %}
-            </div>
-            <div class="min-w-0 flex-1">
-                <p data-field="title" class="truncate text-sm font-bold text-on-surface">{{ item.title }}</p>
-                <p data-field="artist" class="truncate text-xs text-on-surface-variant">{{ item.artist or t('common.unknown_artist') }}</p>
-                <div class="mt-1 flex min-w-0 items-center gap-2 overflow-hidden text-[11px] font-bold leading-none">
-                    {% if item.duration_seconds %}
-                    <span data-field="duration" class="shrink-0 tabular-nums text-on-surface-variant">{{ item.duration_seconds // 60 }}:{{ '%02d' % (item.duration_seconds % 60) }}</span>
-                    {% endif %}
-                    {% if item.view_count %}
-                    <span data-field="views" class="shrink-0 text-on-surface-variant/80">{{ t('media.views', count=item.view_count|compact_count) }}</span>
-                    {% endif %}
-                    {% if item.is_christmas %}<span class="shrink-0" title="{{ t('media.christmas_song') }}">🎄</span>{% endif %}
-                    {% if item.language_group in ('south', 'punjabi') %}
-                    <span data-field="language" class="shrink-0 text-on-surface-variant">{{ item.language_label }}</span>
-                    {% endif %}
-                    {% if is_missing %}
-                    <span class="text-error">{{ t('common.missing') }}</span>
-                    {% endif %}
-                    <span data-multi-chip class="inline-flex items-center gap-0.5 text-secondary {% if not item.has_multi_track %}hidden{% endif %}" title="{{ t('media.karaoke_ready') }}"><span class="material-symbols-outlined text-sm leading-none">mic_off</span>{{ t('media.karaoke_short') }}</span>
-                    <span data-lyrics-chip="media" class="inline-flex items-center gap-0.5 text-primary {% if not item.has_lyrics %}hidden{% endif %}" title="{{ t('common.lyrics') }}"><span class="material-symbols-outlined text-sm leading-none">lyrics</span>{{ t('common.lyrics') }}</span>
-                    {% if item.id in queued_media_ids %}
-                    <span data-marker="in-queue" class="inline-flex items-center gap-0.5 text-tertiary"><span class="material-symbols-outlined text-sm leading-none">queue_music</span>{{ t('media.in_queue') }}</span>
-                    {% elif item.id in sung_media_ids %}
-                    <span data-marker="sung" class="inline-flex items-center gap-0.5 text-on-surface-variant"><span class="material-symbols-outlined text-sm leading-none">check</span>{{ t('media.sung_tonight') }}</span>
-                    {% endif %}
-                </div>
-            </div>
-            <div class="flex shrink-0 items-center gap-1">
-                {% if is_admin and not is_missing %}
-                <button type="button" data-action="edit" data-icon-only class="inline-flex h-9 w-9 items-center justify-center rounded-full text-on-surface-variant hover:bg-surface-container-high" title="{{ t('common.edit') }}" aria-label="{{ t('media.edit_media_details') }}">
-                    <span class="material-symbols-outlined text-[18px]">edit</span>
-                </button>
-                {% endif %}
-                {% if is_admin %}
-                <button type="button" data-action="delete" data-icon-only class="inline-flex h-9 w-9 items-center justify-center rounded-full text-error/80 hover:bg-error/10" title="{{ t('common.delete') }}" aria-label="{{ t('common.delete') }}">
-                    <span class="material-symbols-outlined text-[18px]">delete</span>
-                </button>
-                {% endif %}
-                <button type="button" data-action="add-to-queue" {% if is_missing %}disabled{% endif %} class="min-w-16 rounded-full bg-primary px-3 py-2 text-xs font-bold text-on-primary disabled:cursor-not-allowed disabled:opacity-60">{{ t('media.add_short') }}</button>
-            </div>
-        </article>
-        {% endfor %}
-    </section>
-    <p id="media-empty-state" class="{% if media_items %}hidden {% endif %}rounded-xl border border-white/10 bg-surface-container-low px-4 py-5 text-center text-sm text-on-surface-variant">{{ t('media.empty_filter') if media_items else t('media.empty_library') }}</p>
+    {% endif %}
 </main>
 
 <div id="media-toast" class="pointer-events-none fixed bottom-4 right-4 z-50 translate-y-3 rounded-lg border border-primary/30 bg-surface-container px-4 py-2 text-sm text-on-surface opacity-0 transition-all duration-200">
