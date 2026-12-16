@@ -146,6 +146,34 @@ def test_hide_lyrics_keeps_file_and_redo_needs_vocals(client):
     finally:
         lyrics_file.unlink(missing_ok=True)
 
+def test_media_lyrics_redo_is_admin_only_and_starts_task(client, monkeypatch):
+    """Library songs can be re-transcribed by an admin once they have separated vocals."""
+    from routes import media_library
+
+    started = []
+    monkeypatch.setattr(media_library.task_execution_coordinator, "start", started.append)
+    vocals_file = Path(settings.media_path) / "route-redo-vocals.mp3"
+    with TestingSessionLocal() as db:
+        media = MediaItem(title="Redo Me", media_path="/media/route-redo.mp4", vocals_path="/media/route-redo-vocals.mp3")
+        db.add(media)
+        db.commit()
+        media_id = media.id
+
+    try:
+        client.cookies.set("karaoke_guest_id", "guest-redo")
+        assert client.post(f"/api/media/{media_id}/lyrics/redo").status_code in (401, 403)
+        authenticate_admin_client(client)
+        assert client.post(f"/api/media/{media_id}/lyrics/redo").status_code == 409
+        assert client.post("/api/media/999999/lyrics/redo").status_code == 404
+
+        vocals_file.write_bytes(b"fake")
+        redo = client.post(f"/api/media/{media_id}/lyrics/redo")
+        assert redo.status_code == 200
+        assert redo.json()["media_id"] == media_id
+        assert started == [redo.json()["task_id"]]
+    finally:
+        vocals_file.unlink(missing_ok=True)
+
 def test_get_queue_item_lyrics_cues_from_json(client):
     """Lyrics cues endpoint should read JSON sidecar files."""
     created = client.post(

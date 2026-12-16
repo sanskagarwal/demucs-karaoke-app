@@ -804,6 +804,24 @@ def process_media_item_karaoke(
     return {"status": "processing", "media_id": item_id, "task_id": task.id}
 
 
+@router.post("/{item_id}/lyrics/redo")
+def redo_media_item_lyrics(
+    item_id: int,
+    db: Session = Depends(get_db),
+    _admin=Depends(require_admin_user),
+):
+    """Re-transcribe a library song's lyrics from its separated vocals in the background."""
+    media_item = db.query(MediaItem).filter(MediaItem.id == item_id).first()
+    if media_item is None:
+        raise HTTPException(status_code=404, detail="Media item not found")
+    vocals_file = queue_service._media_url_to_file(media_item.vocals_path)
+    if vocals_file is None or not vocals_file.exists():
+        raise HTTPException(status_code=409, detail="Song has no separated vocals to transcribe")
+    task = processing_task_service.get_or_create_media_redo_lyrics_task(db, media_item.id)
+    task_execution_coordinator.start(task.id)
+    return {"status": "processing", "media_id": media_item.id, "task_id": task.id}
+
+
 @router.post("/scan")
 def scan_media_library(
     db: Session = Depends(get_db),
