@@ -1223,6 +1223,7 @@ const STAGE_GARLAND_SCALLOPS = 7;
 const STAGE_GARLAND_BULBS_PER_SCALLOP = 4;
 const STAGE_GARLAND_SAG = 0.7;
 const STAGE_GARLAND_COLORS = ["#ff4d5e", "#ffd84f", "#3ce36a", "#4fb7ff"];
+const STAGE_GARLAND_BOW_SVG = '<svg class="stage-garland__bow-svg" viewBox="0 0 60 58" aria-hidden="true"><path d="M27 24 15 53l7-3 3 6 6-30Z" fill="#c4152e"/><path d="M33 24l12 29-7-3-3 6-6-30Z" fill="#a8102a"/><path d="M30 22C20 5 3 5 3 18s17 13 27 4Z" fill="#e8233d"/><path d="M30 22C40 5 57 5 57 18S40 31 30 22Z" fill="#d91d37"/><path d="M30 22c-8-8-17-9-18-4 1 5 10 7 18 4Z" fill="#8f0c20" opacity=".55"/><path d="M30 22c8-8 17-9 18-4-1 5-10 7-18 4Z" fill="#8f0c20" opacity=".55"/><path d="M8 13c3-4 8-5 12-3" stroke="#ff9aa8" stroke-width="2" fill="none" stroke-linecap="round" opacity=".8"/><rect x="25" y="15" width="10" height="13" rx="4" fill="#f03049"/><path d="M27.5 18.5h4" stroke="#ffc2ca" stroke-width="1.6" stroke-linecap="round"/></svg>';
 
 function buildGarland() {
     const garland = document.getElementById("stage-garland");
@@ -1251,6 +1252,15 @@ function buildGarland() {
             garland.appendChild(bulb);
             bulbIndex += 1;
         }
+    }
+    // Ribbon bows where the swags gather, like a decorated curtain.
+    for (let join = 1; join < STAGE_GARLAND_SCALLOPS; join += 1) {
+        const bow = document.createElement("span");
+        bow.className = "stage-garland__bow";
+        bow.style.left = `${(join / STAGE_GARLAND_SCALLOPS) * 100}%`;
+        bow.style.animationDelay = `${-(join * 0.7).toFixed(2)}s`;
+        bow.innerHTML = STAGE_GARLAND_BOW_SVG;
+        garland.appendChild(bow);
     }
 }
 
@@ -1324,10 +1334,12 @@ function spawnStageReaction(reaction, name) {
     }
     const bubble = document.createElement("div");
     const rightPct = 2 + Math.random() * 10;
+    const streak = bumpReactionStreak(name);
     bubble.className = "stage-reaction";
     bubble.style.right = `${rightPct}%`;
     bubble.style.setProperty("--drift", `${(Math.random() * 6 - 3).toFixed(2)}cqw`);
-    bubble.style.setProperty("--scale", (0.85 + Math.random() * 0.4).toFixed(2));
+    // Fast taps from one person grow the bubbles, so a small room can still make a big moment.
+    bubble.style.setProperty("--scale", ((0.85 + Math.random() * 0.4) * (1 + Math.min(streak - 1, 6) * 0.12)).toFixed(2));
     const glyph = document.createElement("span");
     glyph.className = "stage-reaction__icon";
     glyph.style.animationDelay = `${(-Math.random() * 1.2).toFixed(2)}s`;
@@ -1366,9 +1378,23 @@ const STAGE_REACTION_COLORS = {
     candy_cane: "#ff6b8a",
 };
 
-// Combo: 3+ different people sending the same reaction within a few seconds.
+// Tap streak per sender: taps less than 1.2 s apart keep it going.
+const STAGE_STREAK_GAP_MS = 1200;
+const stageStreaks = {};
+
+function bumpReactionStreak(name) {
+    const sender = (typeof name === "string" && name.trim()) || "guest";
+    const now = Date.now();
+    const entry = stageStreaks[sender];
+    const count = entry && now - entry.at < STAGE_STREAK_GAP_MS ? entry.count + 1 : 1;
+    stageStreaks[sender] = { at: now, count };
+    return count;
+}
+
+// Combo: the same reaction 5 times within a few seconds, from one person or a few
+// (the party is small, so one enthusiastic friend should be able to trigger it).
 const STAGE_COMBO_WINDOW_MS = 5000;
-const STAGE_COMBO_MIN_SENDERS = 3;
+const STAGE_COMBO_MIN_TAPS = 5;
 const STAGE_COMBO_COOLDOWN_MS = 6000;
 const stageComboRecent = {};
 const stageComboLastAt = {};
@@ -1378,8 +1404,7 @@ function checkReactionCombo(reaction, name) {
     const recent = (stageComboRecent[reaction] || []).filter((entry) => now - entry.at < STAGE_COMBO_WINDOW_MS);
     recent.push({ at: now, sender: (typeof name === "string" && name.trim()) || "guest" });
     stageComboRecent[reaction] = recent;
-    const senders = new Set(recent.map((entry) => entry.sender)).size;
-    if (senders < STAGE_COMBO_MIN_SENDERS || now - (stageComboLastAt[reaction] || 0) < STAGE_COMBO_COOLDOWN_MS) {
+    if (recent.length < STAGE_COMBO_MIN_TAPS || now - (stageComboLastAt[reaction] || 0) < STAGE_COMBO_COOLDOWN_MS) {
         return;
     }
     stageComboLastAt[reaction] = now;
@@ -1399,7 +1424,7 @@ function spawnComboReaction(reaction, count) {
 
 // Crowd glow: a warm pulse from the bottom edge when the room gets busy.
 const STAGE_GLOW_WINDOW_MS = 6000;
-const STAGE_GLOW_MIN_REACTIONS = 8;
+const STAGE_GLOW_MIN_REACTIONS = 5;
 const STAGE_GLOW_COOLDOWN_MS = 5000;
 const stageGlowTimes = [];
 let stageGlowLastAt = 0;
@@ -1518,7 +1543,7 @@ function ringStageBell() {
 
 // More reactions in the last few seconds make the edge snow heavier, then it calms down.
 const STAGE_SNOW_WINDOW_MS = 12000;
-const STAGE_SNOW_LEVEL_THRESHOLDS = [5, 12, 24];
+const STAGE_SNOW_LEVEL_THRESHOLDS = [3, 7, 12];
 const STAGE_SNOW_EXTRA_FLAKES = [14, 18, 24];
 const stageReactionTimes = [];
 let stageSnowLevel = 0;
